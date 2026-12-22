@@ -56,7 +56,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label input
 <button id="sync">Sincronizar con Google Drive</button>
 <div id="list"></div>
 <button id="fdel" hidden>Eliminar esta carpeta vacía</button>
-<div class="add"><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o captura<input type="file" accept="image/*"></label></div>
+<div class="add"><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o archivos<input type="file" accept="image/*,application/pdf"></label></div>
 </section>
 <section id="cropv" hidden>
 <p>Arrastra los puntos hasta las esquinas del ticket.</p>
@@ -74,11 +74,16 @@ label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label input
 <label>Fin de garantía<input id="end" type="date"></label></div>
 <div class="row"><button class="back">Cancelar</button><button id="save" class="p">Guardar</button></div>
 <button id="del" style="color:var(--bad)">Eliminar artículo</button>
-<img id="full" alt="Ticket">
+<img id="full" alt="Primera página del ticket">
+<p id="pages"></p>
+<div class="row"><label class="file">Añadir foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Añadir archivo<input type="file" accept="image/*,application/pdf"></label></div>
+<div class="row"><button id="vpdf">Ver o compartir PDF</button><button id="pop">Quitar última página</button></div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 const $=i=>document.getElementById(i);
@@ -147,8 +152,8 @@ $("expo").onclick=async()=>{
   const f=fold(cur),zip=new JSZip(),used=new Set();
   const rows=items.filter(i=>fold(i.folder).id===cur).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{
    const base=`${i.date?i.date.replaceAll("-","."):"sin fecha"} - ${i.category} - ${num(i.price).toFixed(2).replace(".",",")}`;
-   let name=base+".jpg";for(let n=2;used.has(name);n++)name=`${base} (${n}).jpg`;used.add(name);
-   zip.file(name,i.url.split(",")[1],{base64:true});
+   const ext=i.pdf?".pdf":".jpg";let name=base+ext;for(let n=2;used.has(name);n++)name=`${base} (${n})${ext}`;used.add(name);
+   zip.file(name,(i.pdf||i.url).split(",")[1],{base64:true});
    return{Fecha:i.date?i.date.split("-").reverse().join("/"):"","Categoría":i.category,"Artículo":i.name,"Lugar de compra":i.shop,"Importe (€)":num(i.price),Archivo:name};
   });
   const total=rows.reduce((t,r)=>t+Math.round(r["Importe (€)"]*100),0)/100;
@@ -165,25 +170,27 @@ $("expo").onclick=async()=>{
 ["q","cat","ord"].forEach(i=>$(i).oninput=render);
 const tab=x=>{showExp=x;$("exp").classList.toggle("on",x);$("live").classList.toggle("on",!x);render()};
 $("live").onclick=()=>tab(false);$("exp").onclick=()=>tab(true);
-document.querySelectorAll(".back").forEach(b=>b.onclick=()=>{msg("");view("home")});
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>{msg("");view(adding&&!$("cropv").hidden?"form":"home")});
 
 function edit(i){
  editing=i;$("del").hidden=!i.id;$("del").textContent="Eliminar artículo";
  ["name","date","price","shop","end"].forEach(k=>$(k).value=i[k]||"");
  $("folder").replaceChildren(...allF().map(f=>new Option(f.name,f.id)));$("folder").value=fold(i.folder||(i.id?"g":cur)).id;
  setForm();$("category").value=cats($("folder").value).includes(i.category)?i.category:"Otros";
- $("years").value=i.years??3;$("full").src=i.url;view("form");
+ $("years").value=i.years??3;$("full").src=i.url;pdf=i.pdf||"";thumb=i.url;pages=i.pages||1;info();$("save").disabled=false;view("form");
 }
 const recalc=()=>$("end").value=addYears($("date").value,+$("years").value);
 $("date").onchange=$("years").onchange=recalc;
 
 document.querySelectorAll(".file input").forEach(f=>f.onchange=async()=>{
  const file=f.files[0];f.value="";if(!file)return;
+ adding=!$("form").hidden;
  try{
+  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){msg("Abriendo el PDF…");const b=new Uint8Array(await file.arrayBuffer()),{c,n}=await render1(b);await take(b,c,n);return}
   const im=await createImageBitmap(file),k=Math.min(1,1600/Math.max(im.width,im.height)),c=$("c");
   c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
   msg("");view("cropv");pts=detect(c);draw();
- }catch(e){msg("No se pudo abrir la imagen. Prueba con una foto JPG o PNG.")}
+ }catch(e){msg("No se pudo abrir el archivo. Si es un PDF protegido, no se le pueden añadir páginas.")}
 });
 const full=()=>[[0,0],[1,0],[1,1],[0,1]];
 function detect(c){
@@ -221,19 +228,53 @@ function warp(){
   for(let k=0;k<4;k++)out.data[t+k]=src[s+k]}}
  x.putImageData(out,0,0);return o;
 }
-$("ok").onclick=async()=>{
- const o=warp(),url=o.toDataURL("image/jpeg",.8);
- blob=await new Promise(r=>o.toBlob(r,"image/jpeg",.8));
- edit({url,years:3});
- msg("Leyendo el ticket… la primera vez tarda más.");$("save").disabled=true;
+const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+let pdf="",thumb="",pages=0,adding=false;
+const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(new Blob([b],{type:"application/pdf"}))});
+const bytes=d=>Uint8Array.from(atob(d.split(",")[1]),c=>c.charCodeAt(0));
+const small=c=>{const k=Math.min(1,900/Math.max(c.width,c.height)),t=document.createElement("canvas");t.width=c.width*k;t.height=c.height*k;t.getContext("2d").drawImage(c,0,0,t.width,t.height);return t.toDataURL("image/jpeg",.75)};
+async function render1(b){
+ pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";
+ const d=await pdfjsLib.getDocument({data:b.slice(),isEvalSupported:false}).promise,p=await d.getPage(1),v0=p.getViewport({scale:1});
+ const v=p.getViewport({scale:Math.min(3,1800/Math.max(v0.width,v0.height))}),c=document.createElement("canvas");c.width=v.width;c.height=v.height;
+ await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
+ return{c,n:d.numPages};
+}
+async function imagePdf(c){
+ const d=await PDFLib.PDFDocument.create(),img=await d.embedJpg(c.toDataURL("image/jpeg",.8)),h=595*c.height/c.width;
+ d.addPage([595,h]).drawImage(img,{x:0,y:0,width:595,height:h});return d.save();
+}
+async function append(b){
+ const d=await PDFLib.PDFDocument.load(bytes(pdf)),src=await PDFLib.PDFDocument.load(b);
+ (await d.copyPages(src,src.getPageIndices())).forEach(p=>d.addPage(p));
+ pdf=await toData(await d.save());pages=d.getPageCount();
+}
+function info(){$("pages").textContent="PDF de "+pages+(pages===1?" página":" páginas");$("pop").hidden=pages<2;$("vpdf").hidden=!pdf}
+async function take(b,c,n){
+ if(adding){await append(b);view("form");info();msg("Página añadida. Pulsa Guardar.");return}
+ edit({url:small(c),pdf:await toData(b),pages:n,years:3});
+ $("save").disabled=true;msg("Leyendo el ticket… la primera vez tarda más.");
  try{
-  const {data}=await Tesseract.recognize(o,"spa");
-  const d=parse(data.text);
+  const {data}=await Tesseract.recognize(c,"spa"),d=parse(data.text);
   ["name","date","price","shop"].forEach(k=>{if(d[k]&&!$(k).value)$(k).value=d[k]});
   if(fold($("folder").value).type==="e"&&!$("name").value)$("name").value=$("shop").value;
   recalc();msg("Revisa los datos: la lectura puede fallar.");
  }catch(e){msg("No se pudo leer el ticket. Escribe los datos a mano.")}
  $("save").disabled=false;
+}
+$("ok").onclick=async()=>{
+ $("ok").disabled=true;
+ try{const o=warp();await take(await imagePdf(o),o,1)}catch(e){msg("No se pudo crear el PDF. Comprueba la conexión.")}
+ $("ok").disabled=false;
+};
+$("vpdf").onclick=async()=>{
+ const f=new File([bytes(pdf)],($("name").value.trim()||"ticket").replace(/[\\/:*?"<>|]/g,"-")+".pdf",{type:"application/pdf"});
+ if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}}
+ else{const a=el("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+};
+$("pop").onclick=async()=>{
+ const d=await PDFLib.PDFDocument.load(bytes(pdf));d.removePage(d.getPageCount()-1);
+ pdf=await toData(await d.save());pages=d.getPageCount();info();msg("Página quitada. Pulsa Guardar.");
 };
 function parse(t){
  const L=t.split("\n").map(x=>x.trim()).filter(Boolean),money=/(\d{1,5})\s?[.,]\s?(\d{2})(?![\d\/.\-])/g;
@@ -251,7 +292,7 @@ $("save").onclick=async()=>{
  $("save").disabled=true;
  try{
   const id=editing.id||"t"+Date.now();
-  const r={id,u:Date.now(),url:editing.url,years:+$("years").value,category:$("category").value};
+  const r={id,u:Date.now(),url:thumb,pdf,pages,years:+$("years").value,category:$("category").value};
   ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
   await tx("put",r);await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
