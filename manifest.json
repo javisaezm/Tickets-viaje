@@ -1,0 +1,1 @@
+{"name": "Tickets Viaje", "short_name": "Tickets Viaje", "start_url": "./", "display": "standalone", "background_color": "#e6efec", "theme_color": "#0b6e5f", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}

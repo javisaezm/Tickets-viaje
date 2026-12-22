@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tickets Viaje</title>
+<meta name="claude:search" content="App para guardar tickets de compra con foto y controlar garantías. Lee el ticket, permite recortarlo y corregir los datos, y buscar, ordenar y filtrar.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tickets Viaje">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6efec;--card:#fff;--ink:#12332f;--mute:#56716c;--acc:#0b6e5f;--on:#fff;--warn:#a85b00;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1d1b;--card:#172b28;--ink:#e4f1ed;--mute:#98b3ad;--acc:#57c7b0;--on:#06231e;--warn:#f0ac52;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1d1b;--card:#172b28;--ink:#e4f1ed;--mute:#98b3ad;--acc:#57c7b0;--on:#06231e;--warn:#f0ac52;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 14px 110px}
+h1{font-size:30px;font-weight:800;margin:4px 0 14px}
+input,select,button{font:inherit;color:inherit;border-radius:10px;border:1px solid color-mix(in srgb,var(--mute) 40%,transparent);background:var(--card);padding:11px;width:100%}
+button{cursor:pointer;font-weight:600}
+.p{background:var(--acc);color:var(--on);border:0}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1;min-width:0}
+.on{border:2px solid var(--acc);color:var(--acc)}
+.t{display:flex;gap:12px;background:var(--card);padding:12px 12px 16px;margin:12px 0;cursor:pointer;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%}
+.t img{width:56px;height:72px;object-fit:cover;border-radius:6px}
+.t div{flex:1;min-width:0}.t b{display:block}
+small{color:var(--mute)}
+progress{width:100%;height:6px;accent-color:var(--acc)}
+.add{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);display:flex;gap:8px;max-width:520px;margin:auto}
+label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label input,label select{color:var(--ink)}
+.file{display:block;margin:0;flex:1;text-align:center;padding:13px;border-radius:12px;background:var(--acc);color:var(--on);font-weight:600;font-size:16px;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--ink)}
+#crop{position:relative;touch-action:none;margin:0 12px}
+#crop canvas{width:100%;display:block}
+#crop svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#msg{min-height:22px;color:var(--warn)}
+#full{width:100%;border-radius:10px;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Tickets Viaje</h1>
+<p id="msg" role="status"></p>
+<section id="home">
+<div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
+<div id="nf" hidden><label>Nombre de la carpeta<input id="fname" placeholder="Viaje a Bilbao"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
+<div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
+<button id="expo" class="p" hidden>Exportar carpeta (ZIP + Excel)</button>
+<input id="q" type="search" placeholder="Buscar gasto o establecimiento" aria-label="Buscar">
+<div class="row" id="tabs"><button id="live" class="on">En garantía</button><button id="exp">Garantía expirada</button></div>
+<div class="row"><select id="cat" aria-label="Categoría"></select><select id="ord" aria-label="Ordenar"><option value="new">Compra más reciente</option><option value="old">Compra más antigua</option><option value="end">Caduca antes</option></select></div>
+<button id="sync">Sincronizar con Google Drive</button>
+<div id="list"></div>
+<button id="fdel" hidden>Eliminar esta carpeta vacía</button>
+<div class="add"><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o captura<input type="file" accept="image/*"></label></div>
+</section>
+<section id="cropv" hidden>
+<p>Arrastra los puntos hasta las esquinas del ticket.</p>
+<div id="crop"><canvas id="c"></canvas><svg id="s"></svg></div>
+<div class="row"><button id="all">Foto entera</button><button id="ok" class="p">Recortar y leer</button></div>
+<button class="back">Cancelar</button>
+</section>
+<section id="form" hidden>
+<label>Artículo<input id="name"></label>
+<label>Carpeta<select id="folder"></select></label>
+<label>Categoría<select id="category"></select></label>
+<div class="row"><label>Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
+<label>Lugar de compra<input id="shop"></label>
+<div id="war"><label>Duración de la garantía<select id="years"><option value="3">3 años (nuevo)</option><option value="2">2 años</option><option value="1">1 año (segunda mano)</option><option value="5">5 años</option><option value="0">Sin garantía</option></select></label>
+<label>Fin de garantía<input id="end" type="date"></label></div>
+<div class="row"><button class="back">Cancelar</button><button id="save" class="p">Guardar</button></div>
+<button id="del" style="color:var(--bad)">Eliminar artículo</button>
+<img id="full" alt="Ticket">
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const CATS=["Electrodomésticos","Electrónica","Muebles","Herramientas","Ropa y calzado","Deporte","Coche","Otros"];
+let items=[],showExp=false,col,editing,blob,pts,drag=-1;
+$("category").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
+$("cat").innerHTML='<option value="">Todas las categorías</option>'+$("category").innerHTML;
+const msg=t=>$("msg").textContent=t;
+const view=v=>{["home","cropv","form"].forEach(i=>$(i).hidden=i!==v);scrollTo(0,0)};
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const day=s=>new Date(s+"T00:00:00");
+function addYears(s,n){if(!s||!n)return"";const d=day(s),m=d.getMonth();d.setFullYear(d.getFullYear()+n);if(d.getMonth()!==m)d.setDate(0);return iso(d)}
+const left=i=>i.end?Math.round((day(i.end)-day(iso(new Date())))/864e5):-1;
+const span=n=>n>730?`${Math.floor(n/365)} años y ${Math.floor(n%365/30)} meses`:n>60?`${Math.floor(n/30)} meses`:`${n} días`;
+function el(t,x){const e=document.createElement(t);if(x)e.textContent=x;return e}
+const EXP=["Comida","Transporte","Alojamiento","Vehículo de alquiler","Combustible","Peaje y aparcamiento","Otros"];
+let folders=[],cur=localStorage.getItem("v_cur")||"g";
+const allF=()=>[{id:"g",name:"Viaje 1",type:"e"},...folders];
+const fold=id=>allF().find(f=>f.id===(id||"g"))||allF()[0];
+const cats=id=>fold(id).type==="e"?EXP:CATS;
+const opts=l=>l.map(c=>`<option>${c}</option>`).join("");
+const num=v=>{v=String(v||"").replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return parseFloat(v)||0};
+const eur=n=>n.toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+function fill(){
+ cur=fold(cur).id;localStorage.setItem("v_cur",cur);
+ const sel=$("fsel");sel.replaceChildren(...allF().map(f=>new Option(f.name,f.id)),new Option("+ Nueva carpeta…","new"));sel.value=cur;
+ const c=$("cat").value;$("cat").innerHTML='<option value="">Todas las categorías</option>'+opts(cats(cur));$("cat").value=cats(cur).includes(c)?c:"";
+}
+function render(){
+ const q=$("q").value.toLowerCase(),c=$("cat").value,o=$("ord").value,ex=fold(cur).type==="e";
+ const mine=items.filter(i=>fold(i.folder).id===cur);
+ const l=mine.filter(i=>(ex||(left(i)<0)===showExp)&&(!c||i.category===c)&&(i.name+" "+i.shop).toLowerCase().includes(q));
+ l.sort((a,b)=>o==="end"?(a.end||"").localeCompare(b.end||""):(o==="old"?1:-1)*(a.date||"").localeCompare(b.date||""));
+ $("tabs").hidden=ex;$("expo").hidden=!ex||!mine.length;ready=null;$("expo").textContent="Exportar carpeta (ZIP + Excel)";$("sum").hidden=!ex;$("fdel").hidden=cur==="g"||mine.length>0;
+ if(ex){
+  const total=a=>a.reduce((t,i)=>t+Math.round(num(i.price)*100),0)/100;
+  const h=el("b",eur(total(l)));h.style.fontSize="30px";
+  $("sum").replaceChildren(el("small",c||q?"Total de lo filtrado":"Total de la carpeta"),el("br"),h,...EXP.filter(k=>mine.some(i=>i.category===k)).map(k=>el("div",k+": "+eur(total(mine.filter(i=>i.category===k))))));
+  const none=l.filter(i=>!num(i.price)).length;if(none)$("sum").append(el("small",`Tickets sin importe: ${none}`));
+ }
+ $("list").replaceChildren(...l.map(i=>{
+  const a=el("article"),img=el("img"),d=el("div"),n=left(i);a.className="t";a.tabIndex=0;img.src=i.url;img.alt="";
+  d.append(el("b",i.name),el("small",[ex&&i.category,i.shop,i.date&&day(i.date).toLocaleDateString("es-ES")].filter(Boolean).join(", ")),el("br"),el("b",i.price?eur(num(i.price)):""));
+  if(!ex){const st=el("small",n<0?(i.end?"Garantía expirada":"Sin garantía"):"Quedan "+span(n));if(n>=0&&n<90)st.style.color="var(--warn)";d.append(el("br"),st);
+   if(n>=0){const p=el("progress");p.max=Math.max(1,(day(i.end)-day(i.date||i.end))/864e5);p.value=n;d.append(p)}}
+  a.append(img,d);a.onclick=()=>edit(i);a.onkeydown=e=>e.key==="Enter"&&edit(i);return a}));
+ if(!l.length)$("list").append(el("p",mine.length?"No hay tickets con este filtro.":"Carpeta vacía. Haz una foto para guardar el primer ticket."));
+}
+$("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
+$("fno").onclick=()=>$("nf").hidden=true;
+$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;await load();if(token)sync()};
+$("fdel").onclick=async()=>{if(!confirm("¿Eliminar la carpeta?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
+function setForm(){
+ const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
+ $("category").innerHTML=opts(cats(id));$("category").value=cats(id).includes(old)?old:"Otros";$("war").hidden=ex;
+}
+$("folder").onchange=()=>{setForm();if(fold($("folder").value).type==="w"){$("years").value=3;recalc()}};
+let ready=null;
+$("expo").onclick=async()=>{
+ if(ready){
+  if(navigator.canShare?.({files:[ready]})){try{await navigator.share({files:[ready]})}catch(e){}}
+  else{const a=el("a");a.href=URL.createObjectURL(ready);a.download=ready.name;a.click()}
+  return}
+ try{
+  msg("Preparando el ZIP…");
+  const f=fold(cur),zip=new JSZip(),used=new Set();
+  const rows=items.filter(i=>fold(i.folder).id===cur).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{
+   const base=`${i.date?i.date.replaceAll("-","."):"sin fecha"} - ${i.category} - ${num(i.price).toFixed(2).replace(".",",")}`;
+   let name=base+".jpg";for(let n=2;used.has(name);n++)name=`${base} (${n}).jpg`;used.add(name);
+   zip.file(name,i.url.split(",")[1],{base64:true});
+   return{Fecha:i.date?i.date.split("-").reverse().join("/"):"","Categoría":i.category,"Artículo":i.name,"Lugar de compra":i.shop,"Importe (€)":num(i.price),Archivo:name};
+  });
+  const total=rows.reduce((t,r)=>t+Math.round(r["Importe (€)"]*100),0)/100;
+  rows.push({"Lugar de compra":"TOTAL","Importe (€)":total});
+  const ws=XLSX.utils.json_to_sheet(rows);ws["!cols"]=[12,22,32,32,12,48].map(wch=>({wch}));
+  for(let r=1;r<=rows.length;r++){const c=ws["E"+(r+1)];if(c)c.z="#,##0.00"}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Gastos");
+  zip.file("Gastos.xlsx",XLSX.write(wb,{bookType:"xlsx",type:"array"}));
+  const safe=f.name.replace(/[\\/:*?"<>|]/g,"-");
+  ready=new File([await zip.generateAsync({type:"blob"})],safe+".zip",{type:"application/zip"});
+  $("expo").textContent="Guardar o compartir el ZIP";msg("ZIP listo.");
+ }catch(e){msg("No se pudo exportar. Comprueba la conexión y recarga la app.")}
+};
+["q","cat","ord"].forEach(i=>$(i).oninput=render);
+const tab=x=>{showExp=x;$("exp").classList.toggle("on",x);$("live").classList.toggle("on",!x);render()};
+$("live").onclick=()=>tab(false);$("exp").onclick=()=>tab(true);
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>{msg("");view("home")});
+
+function edit(i){
+ editing=i;$("del").hidden=!i.id;$("del").textContent="Eliminar artículo";
+ ["name","date","price","shop","end"].forEach(k=>$(k).value=i[k]||"");
+ $("folder").replaceChildren(...allF().map(f=>new Option(f.name,f.id)));$("folder").value=fold(i.folder||(i.id?"g":cur)).id;
+ setForm();$("category").value=cats($("folder").value).includes(i.category)?i.category:"Otros";
+ $("years").value=i.years??3;$("full").src=i.url;view("form");
+}
+const recalc=()=>$("end").value=addYears($("date").value,+$("years").value);
+$("date").onchange=$("years").onchange=recalc;
+
+document.querySelectorAll(".file input").forEach(f=>f.onchange=async()=>{
+ const file=f.files[0];f.value="";if(!file)return;
+ try{
+  const im=await createImageBitmap(file),k=Math.min(1,1600/Math.max(im.width,im.height)),c=$("c");
+  c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  msg("");view("cropv");pts=detect(c);draw();
+ }catch(e){msg("No se pudo abrir la imagen. Prueba con una foto JPG o PNG.")}
+});
+const full=()=>[[0,0],[1,0],[1,1],[0,1]];
+function detect(c){
+ const w=160,h=Math.max(1,Math.round(160*c.height/c.width)),t=document.createElement("canvas");t.width=w;t.height=h;
+ const x=t.getContext("2d");x.drawImage(c,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+ const g=[];for(let i=0;i<d.length;i+=4)g.push((d[i]+d[i+1]+d[i+2])/3);
+ const s=[...g].sort((a,b)=>a-b),th=(s[g.length*.05|0]+s[g.length*.95|0])/2;
+ const seen=new Uint8Array(g.length);let best=[];
+ for(let i=0;i<g.length;i++){if(seen[i]||g[i]<th)continue;const q=[i];seen[i]=1;
+  for(let j=0;j<q.length;j++){const p=q[j],px=p%w;for(const n of[px?p-1:-1,px<w-1?p+1:-1,p-w,p+w])if(n>=0&&n<g.length&&!seen[n]&&g[n]>=th){seen[n]=1;q.push(n)}}
+  if(q.length>best.length)best=q}
+ if(best.length<g.length*.1)return full();
+ const P=best.map(p=>[(p%w)/(w-1),(p/w|0)/Math.max(1,h-1)]);
+ const far=f=>P.reduce((a,b)=>f(b)>f(a)?b:a);
+ return[far(p=>-p[0]-p[1]),far(p=>p[0]-p[1]),far(p=>p[0]+p[1]),far(p=>p[1]-p[0])].map(p=>[...p]);
+}
+function draw(){
+ $("s").innerHTML=`<polygon points="" fill="none" stroke="#14c9a5" stroke-width="3"/>`+pts.map(p=>`<circle cx="${p[0]*100}%" cy="${p[1]*100}%" r="13" fill="#14c9a566" stroke="#fff" stroke-width="3"/>`).join("");
+ const r=$("s").getBoundingClientRect();
+ $("s").firstChild.setAttribute("points",pts.map(p=>p[0]*r.width+","+p[1]*r.height).join(" "));
+}
+const at=e=>{const r=$("s").getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(v=>Math.max(0,Math.min(1,v)))};
+$("crop").onpointerdown=e=>{const p=at(e),d=pts.map(q=>Math.hypot(q[0]-p[0],q[1]-p[1]));drag=d.indexOf(Math.min(...d));$("crop").setPointerCapture(e.pointerId)};
+$("crop").onpointermove=e=>{if(drag>=0){pts[drag]=at(e);draw()}};
+$("crop").onpointerup=$("crop").onpointercancel=()=>drag=-1;
+$("all").onclick=()=>{pts=full();draw()};
+function warp(){
+ const c=$("c"),W=c.width,H=c.height,p=pts.map(q=>[q[0]*(W-1),q[1]*(H-1)]),len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const w=Math.max(20,Math.round(Math.max(len(p[0],p[1]),len(p[3],p[2])))),h=Math.max(20,Math.round(Math.max(len(p[0],p[3]),len(p[1],p[2]))));
+ const src=c.getContext("2d").getImageData(0,0,W,H).data,o=document.createElement("canvas");o.width=w;o.height=h;
+ const x=o.getContext("2d"),out=x.createImageData(w,h);
+ for(let j=0;j<h;j++){const v=j/(h-1);for(let i=0;i<w;i++){const u=i/(w-1);
+  const q=k=>Math.round((p[0][k]*(1-u)+p[1][k]*u)*(1-v)+(p[3][k]*(1-u)+p[2][k]*u)*v);
+  const s=(Math.min(H-1,Math.max(0,q(1)))*W+Math.min(W-1,Math.max(0,q(0))))*4,t=(j*w+i)*4;
+  for(let k=0;k<4;k++)out.data[t+k]=src[s+k]}}
+ x.putImageData(out,0,0);return o;
+}
+$("ok").onclick=async()=>{
+ const o=warp(),url=o.toDataURL("image/jpeg",.8);
+ blob=await new Promise(r=>o.toBlob(r,"image/jpeg",.8));
+ edit({url,years:3});
+ msg("Leyendo el ticket… la primera vez tarda más.");$("save").disabled=true;
+ try{
+  const {data}=await Tesseract.recognize(o,"spa");
+  const d=parse(data.text);
+  ["name","date","price","shop"].forEach(k=>{if(d[k]&&!$(k).value)$(k).value=d[k]});
+  if(fold($("folder").value).type==="e"&&!$("name").value)$("name").value=$("shop").value;
+  recalc();msg("Revisa los datos: la lectura puede fallar.");
+ }catch(e){msg("No se pudo leer el ticket. Escribe los datos a mano.")}
+ $("save").disabled=false;
+};
+function parse(t){
+ const L=t.split("\n").map(x=>x.trim()).filter(Boolean),money=/(\d{1,5})\s?[.,]\s?(\d{2})(?![\d\/.\-])/g;
+ const val=l=>[...l.matchAll(money)].map(m=>+(m[1]+"."+m[2]));
+ let date="";const m=t.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](20\d\d|\d\d)\b/);
+ if(m){const y=m[3].length<4?"20"+m[3]:m[3],x=`${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;if(!isNaN(day(x)))date=x}
+ const tot=L.filter(l=>/total|importe/i.test(l)&&!/sub/i.test(l)).flatMap(val);
+ const all=tot.length?tot:L.flatMap(val),price=all.length?Math.max(...all).toFixed(2).replace(".",","):"";
+ const item=L.find(l=>val(l).length&&/[a-záéíóúñ]{3}/i.test(l)&&!/total|iva|base|cambio|efectivo|tarjeta|importe/i.test(l))||"";
+ return{date,price,shop:L.find(l=>/[a-záéíóúñ]{3}/i.test(l))||"",name:item.replace(money,"").replace(/[€*]|^\d+\s*x?\s+/gi,"").trim()};
+}
+$("save").onclick=async()=>{
+ if(!col){msg("No se puede guardar en este navegador.");return}
+ if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
+ $("save").disabled=true;
+ try{
+  const id=editing.id||"t"+Date.now();
+  const r={id,u:Date.now(),url:editing.url,years:+$("years").value,category:$("category").value};
+  ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
+  if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
+  await tx("put",r);await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
+ }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
+ $("save").disabled=false;
+};
+$("del").onclick=async()=>{
+ if($("del").textContent!=="Confirmar eliminación"){$("del").textContent="Confirmar eliminación";return}
+ try{await tx("put",{id:editing.id,deleted:true,u:Date.now()});await load();if(token)sync();view("home")}
+ catch(e){msg("No se pudo eliminar.")}
+};
+render();
+const tx=(op,arg)=>new Promise((ok,ko)=>{const t=col.transaction("t","readwrite"),r=t.objectStore("t")[op](arg);t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ko(t.error)});
+async function load(){const a=(await tx("getAll")).filter(i=>!i.deleted);folders=a.filter(i=>i.kind==="folder");items=a.filter(i=>i.kind!=="folder");fill();render()}
+const open=indexedDB.open("viaje",1);
+open.onupgradeneeded=()=>open.result.createObjectStore("t",{keyPath:"id"});
+open.onsuccess=async()=>{col=open.result;await load();if(token)sync()};
+open.onerror=()=>msg("No se puede guardar en este navegador.");
+navigator.storage?.persist?.();
+const here=location.origin+location.pathname,H=new URLSearchParams(location.hash.slice(1));
+const LS=localStorage;
+let token=Date.now()<+LS.getItem("v_exp")?LS.getItem("v_tok"):"";
+const back=!!(H.get("access_token")||H.get("error"));
+if(back){
+ if(H.get("access_token")&&H.get("state")===LS.getItem("v_state")){
+  token=H.get("access_token");LS.setItem("v_tok",token);LS.setItem("v_exp",Date.now()+(+H.get("expires_in")-60)*1000);LS.setItem("v_linked","1");
+ }
+ history.replaceState(null,"",here);
+}
+function login(silent){
+ let cid=LS.getItem("v_cid");
+ if(!cid){cid=(prompt("Pega tu ID de cliente de Google")||"").trim();if(!cid)return;LS.setItem("v_cid",cid)}
+ const state=crypto.randomUUID();LS.setItem("v_state",state);
+ const p={client_id:cid,redirect_uri:here,response_type:"token",scope:"https://www.googleapis.com/auth/drive.appdata",state};
+ if(LS.getItem("v_mail"))p.login_hint=LS.getItem("v_mail");
+ if(silent)p.prompt="none";
+ location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(p);
+}
+function label(){$("sync").textContent=LS.getItem("v_linked")?(token?"Sincronizar ahora"+(LS.getItem("v_mail")?" ("+LS.getItem("v_mail")+")":""):"Reconectar con Google Drive"):"Vincular con Google Drive"}
+label();
+$("sync").onclick=()=>token?sync():login(false);
+if(!token&&!back&&LS.getItem("v_linked")&&navigator.onLine&&!sessionStorage.getItem("v_tried")){sessionStorage.setItem("v_tried","1");login(true)}
+async function api(path,opt={}){
+ const r=await fetch("https://www.googleapis.com/"+path,{...opt,headers:{Authorization:"Bearer "+token,...opt.headers}});
+ if(r.status===401){token="";LS.removeItem("v_tok");label()}
+ if(!r.ok)throw Error(r.status);
+ return r.json();
+}
+let busy=false;
+async function sync(){
+ if(busy)return;busy=true;msg("Sincronizando…");
+ try{
+  if(!LS.getItem("v_mail")){LS.setItem("v_mail",(await api("drive/v3/about?fields=user(emailAddress)")).user.emailAddress);label()}
+  const q="drive/v3/files?spaceS=appDataFolder&q="+encodeURIComponent("name='viaje.json'");
+  let id=(await api(q.replace("spaceS","spaces"))).files[0]?.id;
+  const remote=id?await api(`drive/v3/files/${id}?alt=media`):[];
+  const all=new Map((await tx("getAll")).map(r=>[r.id,r]));
+  for(const r of remote)if(!all.has(r.id)||(r.u||0)>(all.get(r.id).u||0)){all.set(r.id,r);await tx("put",r)}
+  if(!id)id=(await api("drive/v3/files",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"viaje.json",parents:["appDataFolder"]})})).id;
+  await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify([...all.values()])});
+  await load();msg("Sincronizado.");
+ }catch(e){msg("No se pudo sincronizar. Pulsa el botón otra vez.")}
+ busy=false;
+}
+navigator.serviceWorker?.register("sw.js");
+</script>
+</body>
+</html>

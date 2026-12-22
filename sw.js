@@ -1,0 +1,1 @@
+self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||e.request.url.includes("googleapis.com/"))return;e.respondWith(caches.open("m1").then(async c=>{try{const r=await fetch(e.request);c.put(e.request,r.clone());return r}catch(x){return (await c.match(e.request))||Response.error()}}))});
