@@ -68,10 +68,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <div class="row"><select id="cat" aria-label="Categoría"></select><select id="ord" aria-label="Ordenar"><option value="new">Compra más reciente</option><option value="old">Compra más antigua</option><option value="end">Caduca antes</option></select></div>
 <button id="sync">Vincular con Dropbox</button>
 <div id="list"></div>
-<button id="fren">Renombrar viaje</button>
 <button id="fdel" hidden>Eliminar esta carpeta vacía</button>
 <div class="add">
-<button id="kmnew" class="file" style="border:0;font:inherit">Kilometraje</button><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o archivos<input type="file" accept="image/*,application/pdf"></label></div>
+<button id="kmnew" class="file" style="border:0;font:inherit">Kilometraje</button><label class="file">Introducir ticket<input type="file" accept="image/*,application/pdf"></label></div>
 </section>
 <section id="cropv" hidden>
 <p>Arrastra los puntos hasta las esquinas del ticket.</p>
@@ -380,7 +379,6 @@ $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
 $("folder").addEventListener("change",kmCalc);
-$("fren").onclick=async()=>{const f=fold(cur);if(!f.id)return;const n=prompt("Nuevo nombre del viaje",f.name);if(!n||!n.trim())return;await tx("put",{...await tx("get",f.id),name:n.trim(),u:Date.now()});await load();if(token)sync()};
 $("kmnew").onclick=()=>{edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
 $("calc").onclick=async()=>{
  const m=$("rtmsg");m.textContent="Calculando la ruta…";
