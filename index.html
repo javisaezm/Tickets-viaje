@@ -59,7 +59,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <p id="msg" role="status"></p>
 <section id="home">
 <input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:600" placeholder="Nombre del viaje">
-<div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
+<div class="row"><select id="fsel" aria-label="Viaje"></select></div>
 <div id="nf" hidden><label>Nombre del viaje<input id="fname" placeholder="Viaje 1"></label>
 <label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" value="0,32"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
@@ -69,7 +69,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <div class="row"><select id="cat" aria-label="Categoría"></select><select id="ord" aria-label="Ordenar"><option value="new">Compra más reciente</option><option value="old">Compra más antigua</option><option value="end">Caduca antes</option></select></div>
 <button id="sync">Vincular con Dropbox</button>
 <div id="list"></div>
-<button id="fdel" hidden>Eliminar esta carpeta vacía</button>
+<button id="fdel" hidden>Eliminar este viaje vacío</button>
 <div class="add">
 <button id="kmnew" class="file" style="border:0;font:inherit">Kilometraje</button><label class="file">Introducir ticket<input type="file" accept="image/*,application/pdf"></label></div>
 </section>
@@ -81,7 +81,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 </section>
 <section id="form" hidden>
 <label>Artículo<input id="name"></label>
-<label>Carpeta<select id="folder"></select></label>
+<label>Viaje<select id="folder"></select></label>
 <label>Categoría<select id="category"></select></label>
 <div class="row"><label id="datel">Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
 <div class="row"><label>Moneda<select id="cur"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>JPY</option><option>MXN</option><option>CAD</option><option>BRL</option><option>AUD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option><option>CZK</option><option>HUF</option><option>RON</option><option>TRY</option></select></label><label id="origl" hidden>Importe original<input id="orig" inputmode="decimal"></label></div>
@@ -152,7 +152,7 @@ function render(){
  if(ex){
   const total=a=>a.reduce((t,i)=>t+Math.round(num(i.price)*100),0)/100;
   const h=el("b",eur(total(l)));h.style.fontSize="30px";
-  $("sum").replaceChildren(el("small",c||q?"Total de lo filtrado":"Total de la carpeta"),el("br"),h,...EXP.filter(k=>mine.some(i=>i.category===k)).map(k=>el("div",k+": "+eur(total(mine.filter(i=>i.category===k))))));
+  $("sum").replaceChildren(el("small",c||q?"Total de lo filtrado":"Total del viaje"),el("br"),h,...EXP.filter(k=>mine.some(i=>i.category===k)).map(k=>el("div",k+": "+eur(total(mine.filter(i=>i.category===k))))));
   const none=l.filter(i=>!num(i.price)).length;if(none)$("sum").append(el("small",`Tickets sin importe: ${none}`));
  }
  $("list").replaceChildren(...l.map(i=>{
@@ -161,12 +161,12 @@ function render(){
   if(!ex){const st=el("small",n<0?(i.end?"Garantía expirada":"Sin garantía"):"Quedan "+span(n));if(n>=0&&n<90)st.style.color="var(--warn)";d.append(el("br"),st);
    if(n>=0){const p=el("progress");p.max=Math.max(1,(day(i.end)-day(i.date||i.end))/864e5);p.value=n;d.append(p)}}
   a.append(img,d);a.onclick=()=>edit(i);a.onkeydown=e=>e.key==="Enter"&&edit(i);return a}));
- if(!l.length)$("list").append(el("p",mine.length?"No hay tickets con este filtro.":"Carpeta vacía. Haz una foto para guardar el primer ticket."));
+ if(!l.length)$("list").append(el("p",mine.length?"No hay tickets con este filtro.":"Viaje vacío. Introduce un ticket para guardar el primer ticket."));
 }
 $("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
 $("fno").onclick=()=>$("nf").hidden=true;
 $("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value)||0.32,u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
-$("fdel").onclick=async()=>{if(!confirm("¿Eliminar la carpeta?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
+$("fdel").onclick=async()=>{if(!confirm("¿Eliminar el viaje?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
  $("category").innerHTML=opts(cats(id));$("category").value=cats(id).includes(old)?old:"Otros";$("war").hidden=ex;
