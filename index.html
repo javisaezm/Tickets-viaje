@@ -59,7 +59,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <p id="msg" role="status"></p>
 <section id="home">
 <div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
-<div id="nf" hidden><label>Nombre de la carpeta<input id="fname" placeholder="Viaje a Bilbao"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
+<div id="nf" hidden><label>Nombre de la carpeta<input id="fname" placeholder="Viaje a Bilbao"></label>
+<label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" placeholder="0,26"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
 <button id="expo" class="p" hidden>Exportar carpeta (ZIP + Excel)</button>
 <input id="q" type="search" placeholder="Buscar gasto o establecimiento" aria-label="Buscar">
@@ -81,6 +82,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <label>Carpeta<select id="folder"></select></label>
 <label>Categoría<select id="category"></select></label>
 <div class="row"><label>Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
+<div class="row"><label>Moneda<select id="cur"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>JPY</option><option>MXN</option><option>CAD</option><option>BRL</option><option>AUD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option><option>CZK</option><option>HUF</option><option>RON</option><option>TRY</option></select></label><label id="origl" hidden>Importe original<input id="orig" inputmode="decimal"></label></div>
+<small id="conv" style="display:block;margin-top:6px"></small>
+<label id="kml" hidden>Kilómetros recorridos<input id="kms" inputmode="decimal"></label>
 <label>Lugar de compra<input id="shop"></label>
 <div id="war"><label>Duración de la garantía<select id="years"><option value="3">3 años (nuevo)</option><option value="2">2 años</option><option value="1">1 año (segunda mano)</option><option value="5">5 años</option><option value="0">Sin garantía</option></select></label>
 <label>Fin de garantía<input id="end" type="date"></label></div>
@@ -111,7 +115,7 @@ function addYears(s,n){if(!s||!n)return"";const d=day(s),m=d.getMonth();d.setFul
 const left=i=>i.end?Math.round((day(i.end)-day(iso(new Date())))/864e5):-1;
 const span=n=>n>730?`${Math.floor(n/365)} años y ${Math.floor(n%365/30)} meses`:n>60?`${Math.floor(n/30)} meses`:`${n} días`;
 function el(t,x){const e=document.createElement(t);if(x)e.textContent=x;return e}
-const EXP=["Comida","Transporte","Alojamiento","Vehículo de alquiler","Combustible","Peaje y aparcamiento","Otros"];
+const EXP=["Comida","Transporte","Alojamiento","Vehículo de alquiler","Combustible","Peaje y aparcamiento","Kilómetros (vehículo propio)","Otros"];
 let folders=[],cur=localStorage.getItem("v_cur")||"g";
 const allF=()=>[{id:"g",name:"Viaje 1",type:"e"},...folders];
 const fold=id=>allF().find(f=>f.id===(id||"g"))||allF()[0];
@@ -146,7 +150,7 @@ function render(){
 }
 $("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
 $("fno").onclick=()=>$("nf").hidden=true;
-$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;await load();if(token)sync()};
+$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value),u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;await load();if(token)sync()};
 $("fdel").onclick=async()=>{if(!confirm("¿Eliminar la carpeta?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
@@ -166,7 +170,7 @@ $("expo").onclick=async()=>{
    const base=`${i.date?i.date.replaceAll("-","."):"sin fecha"} - ${i.category} - ${num(i.price).toFixed(2).replace(".",",")}`;
    const ext=i.pdf?".pdf":".jpg";let name=base+ext;for(let n=2;used.has(name.toLowerCase());n++)name=`${base} (${n})${ext}`;used.add(name.toLowerCase());
    zip.file(name,(i.pdf||i.url).split(",")[1],{base64:true});
-   return{Fecha:i.date?i.date.split("-").reverse().join("/"):"","Categoría":i.category,"Artículo":i.name,"Lugar de compra":i.shop,"Importe (€)":num(i.price),Archivo:name};
+   return{Fecha:i.date?i.date.split("-").reverse().join("/"):"","Categoría":i.category,"Artículo":i.name,"Lugar de compra":i.shop,"Importe (€)":num(i.price),Moneda:i.currency||"EUR","Importe original":i.orig?num(i.orig):"",Kilómetros:i.kms?num(i.kms):"",Archivo:name};
   });
   const total=rows.reduce((t,r)=>t+Math.round(r["Importe (€)"]*100),0)/100;
   rows.push({"Lugar de compra":"TOTAL","Importe (€)":total});
@@ -189,7 +193,7 @@ function edit(i){
  ["name","date","price","shop","end"].forEach(k=>$(k).value=i[k]||"");
  $("folder").replaceChildren(...allF().map(f=>new Option(f.name,f.id)));$("folder").value=fold(i.folder||(i.id?"g":cur)).id;
  setForm();$("category").value=cats($("folder").value).includes(i.category)?i.category:"Otros";
- $("years").value=i.years??3;$("full").src=i.url;document.querySelectorAll(".duda").forEach(e=>e.classList.remove("duda"));pdf=i.pdf||"";thumb=i.url;pages=i.pages||1;info();$("save").disabled=false;view("form");
+ $("years").value=i.years??3;$("full").src=i.url;setCur(i);document.querySelectorAll(".duda").forEach(e=>e.classList.remove("duda"));pdf=i.pdf||"";thumb=i.url;pages=i.pages||1;info();$("save").disabled=false;view("form");
 }
 const recalc=()=>$("end").value=addYears($("date").value,+$("years").value);
 $("date").onchange=$("years").onchange=recalc;
@@ -335,6 +339,33 @@ function parse(t,expense,conf){
 }
 const FIELDS={name:"artículo",date:"fecha",price:"importe",shop:"lugar",category:"categoría"};
 Object.keys(FIELDS).forEach(k=>$(k).addEventListener("input",()=>$(k).classList.remove("duda")));
+const KM="Kilómetros (vehículo propio)";
+let fxRate=1,fxT;
+function setCur(i){
+ $("cur").value=i.currency||"EUR";$("orig").value=i.orig||"";$("kms").value=i.kms||"";fxRate=i.rate||1;
+ $("origl").hidden=$("cur").value==="EUR";$("kml").hidden=$("category").value!==KM;$("conv").textContent="";
+}
+async function fx(){
+ const c=$("cur").value;$("origl").hidden=c==="EUR";
+ if(c==="EUR"){fxRate=1;$("conv").textContent="";return}
+ const o=num($("orig").value),d=$("date").value,today=iso(new Date());
+ $("conv").textContent="Calculando cambio…";
+ try{
+  const j=await(await fetch(`https://api.frankfurter.app/${d&&d<=today?d:"latest"}?from=${c}&to=EUR`)).json();
+  fxRate=j.rates.EUR;
+  $("price").value=(Math.round(o*fxRate*100)/100).toFixed(2).replace(".",",");
+  $("conv").textContent=`1 ${c} = ${fxRate.toFixed(4).replace(".",",")} € (BCE, ${j.date.split("-").reverse().join("/")}). Puedes corregir el importe en euros.`;
+ }catch(e){$("conv").textContent="No se pudo obtener el cambio. Escribe el importe en euros a mano."}
+}
+function kmCalc(){
+ const isKm=$("category").value===KM;$("kml").hidden=!isKm;
+ if(isKm){const r=fold($("folder").value).kmRate||0;$("price").value=(Math.round(num($("kms").value)*r*100)/100).toFixed(2).replace(".",",")}
+}
+["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
+$("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)});
+$("kms").addEventListener("input",kmCalc);
+$("category").addEventListener("change",kmCalc);
+$("folder").addEventListener("change",kmCalc);
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
  if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
@@ -343,6 +374,7 @@ $("save").onclick=async()=>{
   const id=editing.id||"t"+Date.now();
   const r={id,u:Date.now(),url:thumb,pdf,pages,years:+$("years").value,category:$("category").value};
   ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
+  r.currency=$("cur").value;r.orig=$("orig").value.trim();r.kms=$("kms").value.trim();r.rate=fxRate;
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
   await tx("put",{...await tx("get",id),...r});await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
  }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
