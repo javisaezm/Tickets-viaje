@@ -59,7 +59,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <p id="msg" role="status"></p>
 <section id="home">
 <div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
-<div id="nf" hidden><label>Nombre de la carpeta<input id="fname" placeholder="Viaje a Bilbao"></label>
+<div id="nf" hidden><label>Nombre del viaje<input id="fname" placeholder="Viaje 1"></label>
 <label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" placeholder="0,26"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
 <button id="expo" class="p" hidden>Exportar carpeta (ZIP + Excel)</button>
@@ -68,8 +68,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <div class="row"><select id="cat" aria-label="Categoría"></select><select id="ord" aria-label="Ordenar"><option value="new">Compra más reciente</option><option value="old">Compra más antigua</option><option value="end">Caduca antes</option></select></div>
 <button id="sync">Vincular con Dropbox</button>
 <div id="list"></div>
+<button id="fren">Renombrar viaje</button>
 <button id="fdel" hidden>Eliminar esta carpeta vacía</button>
-<div class="add"><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o archivos<input type="file" accept="image/*,application/pdf"></label></div>
+<div class="add">
+<button id="kmnew" class="file" style="border:0;font:inherit">Kilometraje</button><label class="file">Hacer foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Galería o archivos<input type="file" accept="image/*,application/pdf"></label></div>
 </section>
 <section id="cropv" hidden>
 <p>Arrastra los puntos hasta las esquinas del ticket.</p>
@@ -84,6 +86,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <div class="row"><label>Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
 <div class="row"><label>Moneda<select id="cur"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>JPY</option><option>MXN</option><option>CAD</option><option>BRL</option><option>AUD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option><option>CZK</option><option>HUF</option><option>RON</option><option>TRY</option></select></label><label id="origl" hidden>Importe original<input id="orig" inputmode="decimal"></label></div>
 <small id="conv" style="display:block;margin-top:6px"></small>
+<div id="kmbox" hidden>
+<label>Origen<input id="from" placeholder="Calle, ciudad"></label>
+<label>Destino<input id="to" placeholder="Calle, ciudad"></label>
+<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rt" style="width:auto"> Ida y vuelta</label>
+<button id="calc">Calcular km por carretera</button>
+<small id="rtmsg" style="display:block;margin-top:6px;color:var(--mute)"></small>
+</div>
 <label id="kml" hidden>Kilómetros recorridos<input id="kms" inputmode="decimal"></label>
 <label>Lugar de compra<input id="shop"></label>
 <div id="war"><label>Duración de la garantía<select id="years"><option value="3">3 años (nuevo)</option><option value="2">2 años</option><option value="1">1 año (segunda mano)</option><option value="5">5 años</option><option value="0">Sin garantía</option></select></label>
@@ -92,8 +101,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <button id="del" style="color:var(--bad)">Eliminar artículo</button>
 <img id="full" alt="Primera página del ticket">
 <p id="pages"></p>
-<div class="row"><label class="file">Añadir foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Añadir archivo<input type="file" accept="image/*,application/pdf"></label></div>
-<div class="row"><button id="vpdf">Ver o compartir PDF</button><button id="pop">Quitar última página</button></div>
+<div class="row" id="photos"><label class="file">Añadir foto<input type="file" accept="image/*" capture="environment"></label><label class="file">Añadir archivo<input type="file" accept="image/*,application/pdf"></label></div>
+<div class="row" id="pdfrow"><button id="vpdf">Ver o compartir PDF</button><button id="pop">Quitar última página</button></div>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -117,8 +126,8 @@ const span=n=>n>730?`${Math.floor(n/365)} años y ${Math.floor(n%365/30)} meses`
 function el(t,x){const e=document.createElement(t);if(x)e.textContent=x;return e}
 const EXP=["Comida","Transporte","Alojamiento","Vehículo de alquiler","Combustible","Peaje y aparcamiento","Kilómetros (vehículo propio)","Otros"];
 let folders=[],cur=localStorage.getItem("v_cur")||"g";
-const allF=()=>[{id:"g",name:"Viaje 1",type:"e"},...folders];
-const fold=id=>allF().find(f=>f.id===(id||"g"))||allF()[0];
+const allF=()=>[...folders];
+const fold=id=>allF().find(f=>f.id===(id||"g"))||allF()[0]||{id:"",name:"",type:"e",kmRate:0};
 const cats=id=>fold(id).type==="e"?EXP:CATS;
 const opts=l=>l.map(c=>`<option>${c}</option>`).join("");
 const num=v=>{v=String(v||"").replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return parseFloat(v)||0};
@@ -128,7 +137,12 @@ function fill(){
  const sel=$("fsel");sel.replaceChildren(...allF().map(f=>new Option(f.name,f.id)),new Option("+ Nueva carpeta…","new"));sel.value=cur;
  const c=$("cat").value;$("cat").innerHTML='<option value="">Todas las categorías</option>'+opts(cats(cur));$("cat").value=cats(cur).includes(c)?c:"";
 }
+function setup(){
+ $("nf").hidden=false;$("fno").hidden=true;$("fsel").hidden=true;$("fname").value=$("fname").value||"Viaje 1";
+ $("list").replaceChildren(el("p","Empieza creando tu viaje. Puedes cambiarle el nombre cuando quieras."));
+}
 function render(){
+ if(!allF().length)return;
  const q=$("q").value.toLowerCase(),c=$("cat").value,o=$("ord").value,ex=fold(cur).type==="e";
  const mine=items.filter(i=>fold(i.folder).id===cur);
  const l=mine.filter(i=>(ex||(left(i)<0)===showExp)&&(!c||i.category===c)&&(i.name+" "+i.shop).toLowerCase().includes(q));
@@ -141,7 +155,7 @@ function render(){
   const none=l.filter(i=>!num(i.price)).length;if(none)$("sum").append(el("small",`Tickets sin importe: ${none}`));
  }
  $("list").replaceChildren(...l.map(i=>{
-  const a=el("article"),img=el("img"),d=el("div"),n=left(i);a.className="t";a.tabIndex=0;img.src=i.url;img.alt="";
+  const a=el("article"),img=el("img"),d=el("div"),n=left(i);a.className="t";a.tabIndex=0;if(i.url){img.src=i.url;img.alt=""}else img.hidden=true;
   d.append(el("b",i.name),el("small",[ex&&i.category,i.shop,i.date&&day(i.date).toLocaleDateString("es-ES")].filter(Boolean).join(", ")),el("br"),el("b",i.price?eur(num(i.price)):""));
   if(!ex){const st=el("small",n<0?(i.end?"Garantía expirada":"Sin garantía"):"Quedan "+span(n));if(n>=0&&n<90)st.style.color="var(--warn)";d.append(el("br"),st);
    if(n>=0){const p=el("progress");p.max=Math.max(1,(day(i.end)-day(i.date||i.end))/864e5);p.value=n;d.append(p)}}
@@ -150,7 +164,7 @@ function render(){
 }
 $("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
 $("fno").onclick=()=>$("nf").hidden=true;
-$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value),u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;await load();if(token)sync()};
+$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value),u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
 $("fdel").onclick=async()=>{if(!confirm("¿Eliminar la carpeta?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
@@ -169,7 +183,7 @@ $("expo").onclick=async()=>{
   const rows=items.filter(i=>fold(i.folder).id===cur).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(i=>{
    const base=`${i.date?i.date.replaceAll("-","."):"sin fecha"} - ${i.category} - ${num(i.price).toFixed(2).replace(".",",")}`;
    const ext=i.pdf?".pdf":".jpg";let name=base+ext;for(let n=2;used.has(name.toLowerCase());n++)name=`${base} (${n})${ext}`;used.add(name.toLowerCase());
-   zip.file(name,(i.pdf||i.url).split(",")[1],{base64:true});
+   if(i.pdf||i.url)zip.file(name,(i.pdf||i.url).split(",")[1],{base64:true});
    return{Fecha:i.date?i.date.split("-").reverse().join("/"):"","Categoría":i.category,"Artículo":i.name,"Lugar de compra":i.shop,"Importe (€)":num(i.price),Moneda:i.currency||"EUR","Importe original":i.orig?num(i.orig):"",Kilómetros:i.kms?num(i.kms):"",Archivo:name};
   });
   const total=rows.reduce((t,r)=>t+Math.round(r["Importe (€)"]*100),0)/100;
@@ -343,7 +357,7 @@ const KM="Kilómetros (vehículo propio)";
 let fxRate=1,fxT;
 function setCur(i){
  $("cur").value=i.currency||"EUR";$("orig").value=i.orig||"";$("kms").value=i.kms||"";fxRate=i.rate||1;
- $("origl").hidden=$("cur").value==="EUR";$("kml").hidden=$("category").value!==KM;$("conv").textContent="";
+ $("origl").hidden=$("cur").value==="EUR";$("kml").hidden=$("category").value!==KM;$("kmbox").hidden=$("kml").hidden;$("photos").hidden=!$("kmbox").hidden;$("pdfrow").hidden=!$("kmbox").hidden;$("full").hidden=!i.url;$("conv").textContent="";
 }
 async function fx(){
  const c=$("cur").value;$("origl").hidden=c==="EUR";
@@ -358,7 +372,7 @@ async function fx(){
  }catch(e){$("conv").textContent="No se pudo obtener el cambio. Escribe el importe en euros a mano."}
 }
 function kmCalc(){
- const isKm=$("category").value===KM;$("kml").hidden=!isKm;
+ const isKm=$("category").value===KM;$("kml").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
  if(isKm){const r=fold($("folder").value).kmRate||0;$("price").value=(Math.round(num($("kms").value)*r*100)/100).toFixed(2).replace(".",",")}
 }
 ["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
@@ -366,6 +380,20 @@ $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
 $("folder").addEventListener("change",kmCalc);
+$("fren").onclick=async()=>{const f=fold(cur);if(!f.id)return;const n=prompt("Nuevo nombre del viaje",f.name);if(!n||!n.trim())return;await tx("put",{...await tx("get",f.id),name:n.trim(),u:Date.now()});await load();if(token)sync()};
+$("kmnew").onclick=()=>{edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
+$("calc").onclick=async()=>{
+ const m=$("rtmsg");m.textContent="Calculando la ruta…";
+ const geo=async q=>{const j=await(await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q))).json();if(!j.length)throw Error("nf");return[+j[0].lon,+j[0].lat]};
+ try{
+  const a=await geo($("from").value),b=await geo($("to").value);
+  const r=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false`)).json();
+  if(!r.routes||!r.routes.length)throw Error("route");
+  let km=Math.round(r.routes[0].distance/100)/10;const rt=$("rt").checked;if(rt)km=Math.round(km*20)/10;
+  $("kms").value=String(km).replace(".",",");kmCalc();
+  m.textContent=`${km} km por carretera${rt?" (ida y vuelta)":""}. Revísalo antes de guardar.`;
+ }catch(e){m.textContent="No se encontró la ruta. Pon una dirección más completa o escribe los km a mano."}
+};
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
  if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
@@ -387,7 +415,7 @@ $("del").onclick=async()=>{
 };
 render();
 const tx=(op,arg)=>new Promise((ok,ko)=>{const t=col.transaction("t","readwrite"),r=t.objectStore("t")[op](arg);t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ko(t.error)});
-async function load(){const a=(await tx("getAll")).filter(i=>!i.deleted);folders=a.filter(i=>i.kind==="folder");items=a.filter(i=>i.kind!=="folder");fill();render()}
+async function load(){const a=(await tx("getAll")).filter(i=>!i.deleted);folders=a.filter(i=>i.kind==="folder");items=a.filter(i=>i.kind!=="folder");fill();render();if(!folders.length)setup()}
 const open=indexedDB.open("viaje",1);
 open.onupgradeneeded=()=>open.result.createObjectStore("t",{keyPath:"id"});
 open.onsuccess=async()=>{col=open.result;await load();if(token)sync()};
