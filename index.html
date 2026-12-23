@@ -60,7 +60,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <section id="home">
 <div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
 <div id="nf" hidden><label>Nombre del viaje<input id="fname" placeholder="Viaje 1"></label>
-<label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" placeholder="0,26"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
+<label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" value="0,32"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear carpeta</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
 <button id="expo" class="p" hidden>Exportar carpeta (ZIP + Excel)</button>
 <input id="q" type="search" placeholder="Buscar gasto o establecimiento" aria-label="Buscar">
@@ -164,7 +164,7 @@ function render(){
 }
 $("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
 $("fno").onclick=()=>$("nf").hidden=true;
-$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value),u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
+$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value)||0.32,u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
 $("fdel").onclick=async()=>{if(!confirm("¿Eliminar la carpeta?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
@@ -373,7 +373,7 @@ async function fx(){
 }
 function kmCalc(){
  const isKm=$("category").value===KM;$("kml").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
- if(isKm){const r=fold($("folder").value).kmRate||0;$("price").value=(Math.round(num($("kms").value)*r*100)/100).toFixed(2).replace(".",",")}
+ if(isKm){const r=fold($("folder").value).kmRate||0.32;$("price").value=(Math.round(num($("kms").value)*r*100)/100).toFixed(2).replace(".",",")}
 }
 ["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
 $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)});
