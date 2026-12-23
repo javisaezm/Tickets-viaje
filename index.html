@@ -58,11 +58,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <header><h1>Tickets Viaje</h1><button id="cloud" aria-label="Vincular con Dropbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18Z"/></svg><img src="dropbox.png" alt="" onload="this.previousElementSibling.remove()" onerror="this.remove()"><i></i></button></header>
 <p id="msg" role="status"></p>
 <section id="home">
+<input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:600" placeholder="Nombre del viaje">
 <div class="row"><select id="fsel" aria-label="Carpeta"></select></div>
 <div id="nf" hidden><label>Nombre del viaje<input id="fname" placeholder="Viaje 1"></label>
 <label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" value="0,32"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
-<button id="expo" class="p" hidden>Exportar carpeta (ZIP + Excel)</button>
+<button id="expo" class="p" hidden>Exportar viaje (ZIP + Excel)</button>
 <input id="q" type="search" placeholder="Buscar gasto o establecimiento" aria-label="Buscar">
 <div class="row" id="tabs"><button id="live" class="on">En garantía</button><button id="exp">Garantía expirada</button></div>
 <div class="row"><select id="cat" aria-label="Categoría"></select><select id="ord" aria-label="Ordenar"><option value="new">Compra más reciente</option><option value="old">Compra más antigua</option><option value="end">Caduca antes</option></select></div>
@@ -82,7 +83,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <label>Artículo<input id="name"></label>
 <label>Carpeta<select id="folder"></select></label>
 <label>Categoría<select id="category"></select></label>
-<div class="row"><label>Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
+<div class="row"><label id="datel">Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
 <div class="row"><label>Moneda<select id="cur"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>JPY</option><option>MXN</option><option>CAD</option><option>BRL</option><option>AUD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option><option>CZK</option><option>HUF</option><option>RON</option><option>TRY</option></select></label><label id="origl" hidden>Importe original<input id="orig" inputmode="decimal"></label></div>
 <small id="conv" style="display:block;margin-top:6px"></small>
 <div id="kmbox" hidden>
@@ -93,7 +94,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <small id="rtmsg" style="display:block;margin-top:6px;color:var(--mute)"></small>
 </div>
 <label id="kml" hidden>Kilómetros recorridos<input id="kms" inputmode="decimal"></label>
-<label>Lugar de compra<input id="shop"></label>
+<label id="ratel" hidden>€ por km<input id="rate" inputmode="decimal"></label>
+<label id="shopl">Lugar de compra<input id="shop"></label>
 <div id="war"><label>Duración de la garantía<select id="years"><option value="3">3 años (nuevo)</option><option value="2">2 años</option><option value="1">1 año (segunda mano)</option><option value="5">5 años</option><option value="0">Sin garantía</option></select></label>
 <label>Fin de garantía<input id="end" type="date"></label></div>
 <div class="row"><button class="back">Cancelar</button><button id="save" class="p">Guardar</button></div>
@@ -132,7 +134,7 @@ const opts=l=>l.map(c=>`<option>${c}</option>`).join("");
 const num=v=>{v=String(v||"").replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return parseFloat(v)||0};
 const eur=n=>n.toLocaleString("es-ES",{style:"currency",currency:"EUR"});
 function fill(){
- cur=fold(cur).id;localStorage.setItem("v_cur",cur);
+ cur=fold(cur).id;localStorage.setItem("v_cur",cur);$("tname").value=fold(cur).name||"";
  const sel=$("fsel");sel.replaceChildren(...allF().map(f=>new Option(f.name,f.id)),new Option("+ Nuevo viaje…","new"));sel.value=cur;
  const c=$("cat").value;$("cat").innerHTML='<option value="">Todas las categorías</option>'+opts(cats(cur));$("cat").value=cats(cur).includes(c)?c:"";
 }
@@ -146,7 +148,7 @@ function render(){
  const mine=items.filter(i=>fold(i.folder).id===cur);
  const l=mine.filter(i=>(ex||(left(i)<0)===showExp)&&(!c||i.category===c)&&(i.name+" "+i.shop).toLowerCase().includes(q));
  l.sort((a,b)=>o==="end"?(a.end||"").localeCompare(b.end||""):(o==="old"?1:-1)*(a.date||"").localeCompare(b.date||""));
- $("tabs").hidden=ex;$("expo").hidden=!ex||!mine.length;ready=null;$("expo").textContent="Exportar carpeta (ZIP + Excel)";$("sum").hidden=!ex;$("fdel").hidden=cur==="g"||mine.length>0;
+ $("tabs").hidden=ex;$("expo").hidden=!ex||!mine.length;ready=null;$("expo").textContent="Exportar viaje (ZIP + Excel)";$("sum").hidden=!ex;$("fdel").hidden=cur==="g"||mine.length>0;
  if(ex){
   const total=a=>a.reduce((t,i)=>t+Math.round(num(i.price)*100),0)/100;
   const h=el("b",eur(total(l)));h.style.fontSize="30px";
@@ -356,7 +358,7 @@ const KM="Kilómetros (vehículo propio)";
 let fxRate=1,fxT;
 function setCur(i){
  $("cur").value=i.currency||"EUR";$("orig").value=i.orig||"";$("kms").value=i.kms||"";fxRate=i.rate||1;
- $("origl").hidden=$("cur").value==="EUR";$("kml").hidden=$("category").value!==KM;$("kmbox").hidden=$("kml").hidden;$("photos").hidden=!$("kmbox").hidden;$("pdfrow").hidden=!$("kmbox").hidden;$("full").hidden=!i.url;$("conv").textContent="";
+ $("origl").hidden=$("cur").value==="EUR";$("kml").hidden=$("category").value!==KM;$("kmbox").hidden=$("kml").hidden;$("photos").hidden=!$("kmbox").hidden;$("pdfrow").hidden=!$("kmbox").hidden;$("full").hidden=!i.url;$("conv").textContent="";$("rate").value=String(i.kmRate||fold($("folder").value).kmRate||0.32).replace(".",",");$("from").value=i.from||"";$("to").value=i.to||"";kmCalc();
 }
 async function fx(){
  const c=$("cur").value;$("origl").hidden=c==="EUR";
@@ -371,10 +373,13 @@ async function fx(){
  }catch(e){$("conv").textContent="No se pudo obtener el cambio. Escribe el importe en euros a mano."}
 }
 function kmCalc(){
- const isKm=$("category").value===KM;$("kml").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
- if(isKm){const r=fold($("folder").value).kmRate||0.32;$("price").value=(Math.round(num($("kms").value)*r*100)/100).toFixed(2).replace(".",",")}
+ const isKm=$("category").value===KM;
+ $("kml").hidden=!isKm;$("ratel").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
+ $("name").closest("label").hidden=isKm;$("shopl").hidden=isKm;$("datel").firstChild.textContent=isKm?"Fecha":"Fecha de compra";
+ if(isKm)$("price").value=(Math.round(num($("kms").value)*num($("rate").value)*100)/100).toFixed(2).replace(".",",");
 }
 ["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
+$("rate").addEventListener("input",kmCalc);
 $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)});
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
@@ -392,6 +397,7 @@ $("calc").onclick=async()=>{
   m.textContent=`${km} km por carretera${rt?" (ida y vuelta)":""}. Revísalo antes de guardar.`;
  }catch(e){m.textContent="No se encontró la ruta. Pon una dirección más completa o escribe los km a mano."}
 };
+$("tname").onchange=async()=>{const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(token)sync()};
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
  if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
@@ -401,6 +407,7 @@ $("save").onclick=async()=>{
   const r={id,u:Date.now(),url:thumb,pdf,pages,years:+$("years").value,category:$("category").value};
   ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
   r.currency=$("cur").value;r.orig=$("orig").value.trim();r.kms=$("kms").value.trim();r.rate=fxRate;
+  if($("category").value===KM){const sh=x=>x.trim().split(",")[0].slice(0,28),f=sh($("from").value),t=sh($("to").value);r.name=f||t?"Kilometraje "+(f||"?")+" - "+(t||"?"):"Kilometraje";r.shop="";r.kmRate=num($("rate").value);r.from=$("from").value;r.to=$("to").value}
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
   await tx("put",{...await tx("get",id),...r});await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
  }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
