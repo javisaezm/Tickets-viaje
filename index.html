@@ -295,13 +295,13 @@ $("save").onclick=async()=>{
   const r={id,u:Date.now(),url:thumb,pdf,pages,years:+$("years").value,category:$("category").value};
   ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
-  await tx("put",r);await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
+  await tx("put",{...await tx("get",id),...r});await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
  }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
  $("save").disabled=false;
 };
 $("del").onclick=async()=>{
  if($("del").textContent!=="Confirmar eliminación"){$("del").textContent="Confirmar eliminación";return}
- try{await tx("put",{id:editing.id,deleted:true,u:Date.now()});await load();if(token)sync();view("home")}
+ try{{const{pdf:_p,url:_u,...old}=await tx("get",editing.id);await tx("put",{...old,deleted:true,u:Date.now()})}await load();if(token)sync();view("home")}
  catch(e){msg("No se pudo eliminar.")}
 };
 render();
@@ -312,50 +312,71 @@ open.onupgradeneeded=()=>open.result.createObjectStore("t",{keyPath:"id"});
 open.onsuccess=async()=>{col=open.result;await load();if(token)sync()};
 open.onerror=()=>msg("No se puede guardar en este navegador.");
 navigator.storage?.persist?.();
-const here=location.origin+location.pathname,H=new URLSearchParams(location.hash.slice(1));
-const LS=localStorage;
-let token=Date.now()<+LS.getItem("v_exp")?LS.getItem("v_tok"):"";
-const back=!!(H.get("access_token")||H.get("error"));
-if(back){
- if(H.get("access_token")&&H.get("state")===LS.getItem("v_state")){
-  token=H.get("access_token");LS.setItem("v_tok",token);LS.setItem("v_exp",Date.now()+(+H.get("expires_in")-60)*1000);LS.setItem("v_linked","1");
- }
- history.replaceState(null,"",here);
+const here=location.origin+location.pathname,Q=new URLSearchParams(location.search),LS=localStorage,P="v_",KEY="97qb6cnjp60ukra";
+let token=LS.getItem(P+"rt"),access="",until=0,busy=false,again=false;
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const label=()=>$("sync").textContent=token?"Sincronizar con Dropbox":"Vincular con Dropbox";
+async function oauth(body){
+ const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({client_id:KEY,...body})});
+ if(!r.ok){if(r.status===400&&body.refresh_token){token=null;LS.removeItem(P+"rt");label()}throw Error(r.status)}
+ const j=await r.json();access=j.access_token;until=Date.now()+(j.expires_in-60)*1000;return j;
 }
-function login(silent){
- let cid=LS.getItem("v_cid");
- if(!cid){cid=(prompt("Pega tu ID de cliente de Google")||"").trim();if(!cid)return;LS.setItem("v_cid",cid)}
- const state=crypto.randomUUID();LS.setItem("v_state",state);
- const p={client_id:cid,redirect_uri:here,response_type:"token",scope:"https://www.googleapis.com/auth/drive.appdata",state};
- if(LS.getItem("v_mail"))p.login_hint=LS.getItem("v_mail");
- if(silent)p.prompt="none";
- location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(p);
+async function login(){
+ const v=b64(crypto.getRandomValues(new Uint8Array(48))),state=crypto.randomUUID();LS.setItem(P+"v",v);LS.setItem(P+"st",state);
+ location.href="https://www.dropbox.com/oauth2/authorize?"+new URLSearchParams({client_id:KEY,response_type:"code",redirect_uri:here,state,token_access_type:"offline",code_challenge_method:"S256",code_challenge:b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)))});
 }
-function label(){$("sync").textContent=LS.getItem("v_linked")?(token?"Sincronizar ahora"+(LS.getItem("v_mail")?" ("+LS.getItem("v_mail")+")":""):"Reconectar con Google Drive"):"Vincular con Google Drive"}
 label();
-$("sync").onclick=()=>token?sync():login(false);
-if(!token&&!back&&LS.getItem("v_linked")&&navigator.onLine&&!sessionStorage.getItem("v_tried")){sessionStorage.setItem("v_tried","1");login(true)}
-async function api(path,opt={}){
- const r=await fetch("https://www.googleapis.com/"+path,{...opt,headers:{Authorization:"Bearer "+token,...opt.headers}});
- if(r.status===401){token="";LS.removeItem("v_tok");label()}
- if(!r.ok)throw Error(r.status);
- return r.json();
+$("sync").onclick=()=>token?sync():login();
+if(Q.has("code")&&Q.get("state")===LS.getItem(P+"st")){
+ history.replaceState(null,"",here);
+ oauth({grant_type:"authorization_code",code:Q.get("code"),code_verifier:LS.getItem(P+"v"),redirect_uri:here}).then(j=>{token=j.refresh_token;LS.setItem(P+"rt",token);label();sync()}).catch(()=>msg("No se pudo vincular Dropbox. Inténtalo otra vez."));
 }
-let busy=false;
+async function dbx(host,path,arg,body){
+ if(Date.now()>until)await oauth({grant_type:"refresh_token",refresh_token:token});
+ const h={Authorization:"Bearer "+access};
+ if(host==="content"){h["Dropbox-API-Arg"]=JSON.stringify(arg).replace(/[\u007f-\uffff]/g,c=>"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));if(body!==undefined)h["Content-Type"]="application/octet-stream"}
+ else{h["Content-Type"]="application/json";body=JSON.stringify(arg)}
+ return fetch(`https://${host}.dropboxapi.com/2/files/${path}`,{method:"POST",headers:h,body});
+}
+const must=r=>{if(!r.ok)throw Error(r.status);return r};
+const up=async(path,body)=>must(await dbx("content","upload",{path,mode:"overwrite",mute:true},body));
+async function remove(path){const r=await dbx("api","delete_v2",{path});if(!r.ok&&r.status!==409)throw Error(r.status)}
+const clean=v=>String(v||"").replace(/[\\\/:*?"<>|]/g,"-").replace(/[. ]+$/,"").trim().slice(0,80)||"sin nombre";
+function paths(list){
+ const used=new Set(),out=new Map();
+ for(const i of list.filter(i=>!i.deleted&&i.kind!=="folder"&&i.pdf).sort((a,b)=>a.id.localeCompare(b.id))){
+  const date=i.date?i.date.replaceAll("-","."):"sin fecha";
+  const base=`/${clean(fold(i.folder).name)}/`+clean(`${date} - ${i.category} - ${num(i.price).toFixed(2).replace(".",",")}`);
+  let p=base+".pdf";for(let n=2;used.has(p.toLowerCase());n++)p=`${base} (${n}).pdf`;
+  used.add(p.toLowerCase());out.set(i.id,p);
+ }
+ return out;
+}
+const patch=async(id,extra)=>tx("put",{...await tx("get",id),...extra});
 async function sync(){
- if(busy)return;busy=true;msg("Sincronizando…");
+ if(!col||!token)return;
+ if(busy){again=true;return}
+ busy=true;msg("Sincronizando…");
  try{
-  if(!LS.getItem("v_mail")){LS.setItem("v_mail",(await api("drive/v3/about?fields=user(emailAddress)")).user.emailAddress);label()}
-  const q="drive/v3/files?spaceS=appDataFolder&q="+encodeURIComponent("name='viaje.json'");
-  let id=(await api(q.replace("spaceS","spaces"))).files[0]?.id;
-  const remote=id?await api(`drive/v3/files/${id}?alt=media`):[];
-  const all=new Map((await tx("getAll")).map(r=>[r.id,r]));
-  for(const r of remote)if(!all.has(r.id)||(r.u||0)>(all.get(r.id).u||0)){all.set(r.id,r);await tx("put",r)}
-  if(!id)id=(await api("drive/v3/files",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"viaje.json",parents:["appDataFolder"]})})).id;
-  await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify([...all.values()])});
-  await load();msg("Sincronizado.");
- }catch(e){msg("No se pudo sincronizar. Pulsa el botón otra vez.")}
+  const r=await dbx("content","download",{path:"/datos.json"});
+  if(!r.ok&&r.status!==409)throw Error(r.status);
+  for(const x of r.ok?await r.json():[]){
+   const mine=await tx("get",x.id);
+   if(mine&&(mine.u||0)>=(x.u||0))continue;
+   const rec={...x};
+   if(!x.deleted&&x.kind!=="folder"&&x.path)rec.pdf=await toData(await must(await dbx("content","download",{path:x.path})).arrayBuffer());
+   await tx("put",rec);
+  }
+  await load();
+  const all=await tx("getAll"),want=paths(all);
+  const changed=all.filter(i=>i.kind!=="folder"&&(i.deleted?i.path:want.has(i.id)&&(i.path!==want.get(i.id)||i.sent!==i.u)));
+  for(const i of changed)if(i.path&&i.path!==want.get(i.id)){await remove(i.path);await patch(i.id,{path:""})}
+  for(const i of changed)if(!i.deleted){await up(want.get(i.id),bytes(i.pdf));await patch(i.id,{path:want.get(i.id),sent:i.u})}
+  await up("/datos.json",JSON.stringify((await tx("getAll")).map(({pdf,...x})=>x)));
+  await load();msg("Sincronizado con Dropbox.");
+ }catch(e){msg("No se pudo sincronizar. Comprueba la conexión y pulsa el botón otra vez.")}
  busy=false;
+ if(again){again=false;sync()}
 }
 navigator.serviceWorker?.register("sw.js");
 </script>
