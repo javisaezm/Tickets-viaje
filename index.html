@@ -377,7 +377,7 @@ function kmCalc(){
  const isKm=$("category").value===KM;
  $("kml").hidden=!isKm;$("ratel").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
  $("name").closest("label").hidden=isKm;$("cur").closest(".row").hidden=isKm;if(isKm)$("ratel").after($("pricel"));else $("datel").after($("pricel"));$("shopl").hidden=isKm;$("datel").firstChild.textContent=isKm?"Fecha":"Fecha de compra";
- if(isKm)$("price").value=(Math.round(num($("kms").value)*num($("rate").value)*100)/100).toFixed(2).replace(".",",");
+ $("pages").hidden=isKm;if(isKm)$("price").value=(Math.round(num($("kms").value)*num($("rate").value)*100)/100).toFixed(2).replace(".",",");
 }
 ["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
 $("rate").addEventListener("input",kmCalc);
@@ -401,14 +401,14 @@ $("calc").onclick=async()=>{
 $("tname").onchange=async()=>{if(creating)return;const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(token)sync()};
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
- if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
+ if(!$("name").value.trim()&&$("category").value!==KM){msg("Escribe el nombre del artículo.");return}
  $("save").disabled=true;
  try{
   const id=editing.id||"t"+Date.now();
   const r={id,u:Date.now(),url:thumb,pdf,pages,years:+$("years").value,category:$("category").value};
   ["name","date","price","shop","end","folder"].forEach(k=>r[k]=$(k).value.trim());
   r.currency=$("cur").value;r.orig=$("orig").value.trim();r.kms=$("kms").value.trim();r.rate=fxRate;
-  if($("category").value===KM){const sh=x=>x.trim().split(",")[0].slice(0,28),f=sh($("from").value),t=sh($("to").value);r.name=f||t?"Kilometraje "+(f||"?")+" - "+(t||"?"):"Kilometraje";r.shop="";r.kmRate=num($("rate").value);r.from=$("from").value;r.to=$("to").value}
+  if($("category").value===KM){const sh=x=>x.trim().split(",")[0].slice(0,28),f=sh($("from").value),t=sh($("to").value);const ruta=f||t?`${f||"?"}-${t||"?"}`:"";r.name=(r.date?r.date.replaceAll("-","."):"sin fecha")+" Kilometraje"+(ruta?" "+ruta:"");r.shop="";r.kmRate=num($("rate").value);r.from=$("from").value;r.to=$("to").value}
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
   await tx("put",{...await tx("get",id),...r});await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
  }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
