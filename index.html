@@ -91,6 +91,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <label>Destino<input id="to" placeholder="Calle, ciudad"></label>
 <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rt" style="width:auto"> Ida y vuelta</label>
 <button id="calc">Calcular km por carretera</button>
+<button id="gmaps" style="margin-top:8px">Ver esta ruta en Google Maps</button>
 <small id="rtmsg" style="display:block;margin-top:6px;color:var(--mute)"></small>
 </div>
 <label id="kml" hidden>Kilómetros recorridos<input id="kms" inputmode="decimal"></label>
@@ -385,10 +386,11 @@ $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
 $("folder").addEventListener("change",kmCalc);
+$("gmaps").onclick=()=>window.open(`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent($("from").value)}&destination=${encodeURIComponent($("to").value)}&travelmode=driving`,"_blank");
 $("kmnew").onclick=()=>{if(!folders.length){msg("Crea primero el viaje.");return}edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
 $("calc").onclick=async()=>{
  const m=$("rtmsg");m.textContent="Calculando la ruta…";
- const geo=async q=>{const j=await(await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q))).json();if(!j.length)throw Error("nf");return[+j[0].lon,+j[0].lat]};
+ const geo=async q=>{const j=await(await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=es&q="+encodeURIComponent(q))).json();if(!j.length)throw Error("nf");return[+j[0].lon,+j[0].lat]};
  try{
   const a=await geo($("from").value),b=await geo($("to").value);
   const r=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false`)).json();
