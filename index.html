@@ -387,7 +387,12 @@ $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
 $("folder").addEventListener("change",kmCalc);
-$("gmaps").onclick=()=>window.open(`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent($("from").value)}&destination=${encodeURIComponent($("to").value)}&travelmode=driving`,"_blank");
+$("gmaps").onclick=()=>{
+ const q=`origin=${encodeURIComponent($("from").value)}&destination=${encodeURIComponent($("to").value)}&travelmode=driving`;
+ const t=setTimeout(()=>location.href="https://www.google.com/maps/dir/?api=1&"+q,1200);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearTimeout(t)},{once:true});
+ location.href="comgooglemaps://?"+q;
+};
 $("kmnew").onclick=()=>{if(!folders.length){msg("Crea primero el viaje.");return}edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
 $("calc").onclick=async()=>{
  const m=$("rtmsg");m.textContent="Calculando la ruta…";
