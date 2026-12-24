@@ -177,8 +177,9 @@ $("folder").onchange=()=>{setForm();if(fold($("folder").value).type==="w"){$("ye
 let ready=null;
 $("expo").onclick=async()=>{
  if(ready){
-  if(navigator.canShare?.({files:[ready]})){try{await navigator.share({files:[ready]})}catch(e){}}
-  else{const a=el("a");a.href=URL.createObjectURL(ready);a.download=ready.name;a.click()}
+  const dl=()=>{const a=el("a");a.href=URL.createObjectURL(ready);a.download=ready.name;document.body.append(a);a.click();a.remove()};
+  if(navigator.canShare?.({files:[ready]})){try{await navigator.share({files:[ready]})}catch(e){if(e.name!=="AbortError")dl()}}
+  else dl();
   return}
  try{
   msg("Preparando el ZIP…");
