@@ -50,6 +50,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #cloud.ok i,#cloud.err i{right:-2px;bottom:-2px;width:19px;height:19px;border-radius:50%;background:#1a8f3c;color:#fff;font:700 13px/19px system-ui;text-align:center}
 #cloud.ok i::after{content:"✓"}#cloud.err i{background:#a85b00}#cloud.err i::after{content:"!"}
 @keyframes spin{to{transform:rotate(360deg)}}
+.file{font-weight:400}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -58,10 +59,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <header><h1>Tickets Viaje</h1><button id="cloud" aria-label="Vincular con Dropbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18Z"/></svg><img src="dropbox.png" alt="" onload="this.previousElementSibling.remove()" onerror="this.remove()"><i></i></button></header>
 <p id="msg" role="status"></p>
 <section id="home">
-<input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:600" placeholder="Nombre del viaje">
+<input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:400" placeholder="Nombre del viaje">
 <div class="row"><select id="fsel" aria-label="Viaje"></select></div>
-<div id="nf" hidden><label>Nombre del viaje<input id="fname" placeholder="Viaje 1"></label>
-<label>€ por km (solo si hay kilometraje)<input id="fkm" inputmode="decimal" value="0,32"></label><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
+<div id="nf" hidden><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
 <div id="sum" class="t" style="display:block;cursor:auto" hidden></div>
 <button id="expo" class="p" hidden>Exportar viaje (ZIP + Excel)</button>
 <input id="q" type="search" placeholder="Buscar gasto o establecimiento" aria-label="Buscar">
@@ -83,7 +83,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <label>Artículo<input id="name"></label>
 <label>Viaje<select id="folder"></select></label>
 <label>Categoría<select id="category"></select></label>
-<div class="row"><label id="datel">Fecha de compra<input id="date" type="date"></label><label>Precio (€)<input id="price" inputmode="decimal"></label></div>
+<div class="row"><label id="datel">Fecha de compra<input id="date" type="date"></label><label id="pricel">Precio (€)<input id="price" inputmode="decimal"></label></div>
 <div class="row"><label>Moneda<select id="cur"><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>JPY</option><option>MXN</option><option>CAD</option><option>BRL</option><option>AUD</option><option>SEK</option><option>NOK</option><option>DKK</option><option>PLN</option><option>CZK</option><option>HUF</option><option>RON</option><option>TRY</option></select></label><label id="origl" hidden>Importe original<input id="orig" inputmode="decimal"></label></div>
 <small id="conv" style="display:block;margin-top:6px"></small>
 <div id="kmbox" hidden>
@@ -134,12 +134,13 @@ const opts=l=>l.map(c=>`<option>${c}</option>`).join("");
 const num=v=>{v=String(v||"").replace(/[€\s]/g,"");if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");return parseFloat(v)||0};
 const eur=n=>n.toLocaleString("es-ES",{style:"currency",currency:"EUR"});
 function fill(){
- cur=fold(cur).id;localStorage.setItem("v_cur",cur);$("tname").value=fold(cur).name||"";
+ cur=fold(cur).id;localStorage.setItem("v_cur",cur);$("tname").value=fold(cur).name||"";$("tname").placeholder="Nombre del viaje";
  const sel=$("fsel");sel.replaceChildren(...allF().map(f=>new Option(f.name,f.id)),new Option("+ Nuevo viaje…","new"));sel.value=cur;
  const c=$("cat").value;$("cat").innerHTML='<option value="">Todas las categorías</option>'+opts(cats(cur));$("cat").value=cats(cur).includes(c)?c:"";
 }
+let creating=false;
 function setup(){
- $("nf").hidden=false;$("fno").hidden=true;$("fsel").hidden=true;$("fname").value=$("fname").value||"Viaje 1";
+ creating=true;$("nf").hidden=false;$("fno").hidden=true;$("fsel").hidden=true;$("tname").value=$("tname").value||"Viaje 1";
  $("list").replaceChildren(el("p","Empieza creando tu viaje. Puedes cambiarle el nombre cuando quieras."));
 }
 function render(){
@@ -163,9 +164,9 @@ function render(){
   a.append(img,d);a.onclick=()=>edit(i);a.onkeydown=e=>e.key==="Enter"&&edit(i);return a}));
  if(!l.length)$("list").append(el("p",mine.length?"No hay tickets con este filtro.":"Viaje vacío. Introduce un ticket para guardar el primer ticket."));
 }
-$("fsel").onchange=()=>{if($("fsel").value==="new"){$("nf").hidden=false;$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
-$("fno").onclick=()=>$("nf").hidden=true;
-$("fok").onclick=async()=>{const name=$("fname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:num($("fkm").value)||0.32,u:Date.now()});cur=id;$("fname").value="";$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
+$("fsel").onchange=()=>{if($("fsel").value==="new"){creating=true;$("nf").hidden=false;$("tname").value="";$("tname").placeholder="Nombre del nuevo viaje";$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
+$("fno").onclick=()=>{creating=false;$("nf").hidden=true;load()};
+$("fok").onclick=async()=>{const name=$("tname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:0.32,u:Date.now()});cur=id;creating=false;$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
 $("fdel").onclick=async()=>{if(!confirm("¿Eliminar el viaje?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
@@ -375,7 +376,7 @@ async function fx(){
 function kmCalc(){
  const isKm=$("category").value===KM;
  $("kml").hidden=!isKm;$("ratel").hidden=!isKm;$("kmbox").hidden=!isKm;$("photos").hidden=isKm;$("pdfrow").hidden=isKm;
- $("name").closest("label").hidden=isKm;$("shopl").hidden=isKm;$("datel").firstChild.textContent=isKm?"Fecha":"Fecha de compra";
+ $("name").closest("label").hidden=isKm;$("cur").closest(".row").hidden=isKm;if(isKm)$("ratel").after($("pricel"));else $("datel").after($("pricel"));$("shopl").hidden=isKm;$("datel").firstChild.textContent=isKm?"Fecha":"Fecha de compra";
  if(isKm)$("price").value=(Math.round(num($("kms").value)*num($("rate").value)*100)/100).toFixed(2).replace(".",",");
 }
 ["cur","date"].forEach(k=>$(k).addEventListener("change",fx));
@@ -384,7 +385,7 @@ $("orig").addEventListener("input",()=>{clearTimeout(fxT);fxT=setTimeout(fx,600)
 $("kms").addEventListener("input",kmCalc);
 $("category").addEventListener("change",kmCalc);
 $("folder").addEventListener("change",kmCalc);
-$("kmnew").onclick=()=>{edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
+$("kmnew").onclick=()=>{if(!folders.length){msg("Crea primero el viaje.");return}edit({url:"",pdf:"",pages:0,years:0,folder:cur,currency:"EUR",rate:1});$("category").value=KM;setCur({currency:"EUR"});$("price").value="";$("full").hidden=true};
 $("calc").onclick=async()=>{
  const m=$("rtmsg");m.textContent="Calculando la ruta…";
  const geo=async q=>{const j=await(await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(q))).json();if(!j.length)throw Error("nf");return[+j[0].lon,+j[0].lat]};
@@ -397,7 +398,7 @@ $("calc").onclick=async()=>{
   m.textContent=`${km} km por carretera${rt?" (ida y vuelta)":""}. Revísalo antes de guardar.`;
  }catch(e){m.textContent="No se encontró la ruta. Pon una dirección más completa o escribe los km a mano."}
 };
-$("tname").onchange=async()=>{const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(token)sync()};
+$("tname").onchange=async()=>{if(creating)return;const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(token)sync()};
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
  if(!$("name").value.trim()){msg("Escribe el nombre del artículo.");return}
