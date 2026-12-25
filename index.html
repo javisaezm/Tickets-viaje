@@ -62,6 +62,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <h2 style="font-size:24px;margin:8px 0">Copia de seguridad</h2>
 <p style="color:var(--mute)">Elige dónde guardar una copia de tus tickets. Los tickets siempre se quedan también en este móvil.</p>
 <div class="row" style="flex-direction:column"><button data-p="dropbox" data-n="Dropbox" style="padding:18px;text-align:left">Dropbox</button><button data-p="gdrive" data-n="Google Drive" style="padding:18px;text-align:left">Google Drive</button></div>
+<button id="pskip" style="margin-top:12px">Ahora no</button>
 </section>
 <section id="guide" hidden>
 <h2 id="gtitle" style="font-size:24px;margin:8px 0"></h2>
@@ -443,7 +444,7 @@ const tx=(op,arg)=>new Promise((ok,ko)=>{const t=col.transaction("t","readwrite"
 async function load(){const a=(await tx("getAll")).filter(i=>!i.deleted);folders=a.filter(i=>i.kind==="folder");items=a.filter(i=>i.kind!=="folder");fill();render();if(!folders.length)setup()}
 const open=indexedDB.open("viaje",1);
 open.onupgradeneeded=()=>open.result.createObjectStore("t",{keyPath:"id"});
-open.onsuccess=async()=>{col=open.result;await load();if(!LS.getItem(P+"prov")&&!LS.getItem(P+"pend"))view("prov");if(connected())sync()};
+open.onsuccess=async()=>{col=open.result;await load();if(!LS.getItem(P+"seen")&&!LS.getItem(P+"prov")&&!LS.getItem(P+"pend"))view("prov");LS.setItem(P+"seen","1");if(connected())sync()};
 open.onerror=()=>msg("No se puede guardar en este navegador.");
 navigator.storage?.persist?.();
 const here=location.origin+location.pathname,Q=new URLSearchParams(location.search),LS=localStorage,P="v_",KEY="97qb6cnjp60ukra";
@@ -518,7 +519,7 @@ async function unlink(){
   for(const i of await tx("getAll"))if(i.kind!=="folder"&&i.path)await patch(i.id,{path:"",sent:null});
  }catch(e){}
  for(const k of ["rt","gat","gexp","prov","pend","gst"])LS.removeItem(P+k);
- token=null;access="";until=0;label();view("prov");msg("Copia desvinculada. Tus tickets siguen en este móvil.");
+ token=null;access="";until=0;label();view("home");msg("Copia desvinculada. Tus tickets siguen en este móvil.");
 }
 const GUIDE={
  dropbox:"<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Para cambiar de plataforma, usa Desvincular en la pantalla principal.</li>",
@@ -528,6 +529,7 @@ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
  LS.setItem(P+"pend",b.dataset.p);$("gtitle").textContent="Vincular "+b.dataset.n;$("gsteps").innerHTML=GUIDE[b.dataset.p];$("gcidbox").hidden=b.dataset.p!=="gdrive";view("guide");
 });
 $("gback").onclick=()=>view("prov");
+$("pskip").onclick=()=>view("home");
 $("ggo").onclick=()=>{
  if(LS.getItem(P+"pend")==="gdrive"){const c=$("gcid").value.trim();if(!c){msg("Pega el ID de cliente de Google.");return}LS.setItem(P+"gcid",c);glogin(false)}
  else login();
