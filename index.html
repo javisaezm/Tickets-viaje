@@ -58,7 +58,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <main>
 <header><h1>Tickets Viaje</h1><button id="cloud" aria-label="Vincular con Dropbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18Z"/></svg><img src="dropbox.png" alt="" onload="this.previousElementSibling.remove()" onerror="this.remove()"><i></i></button></header>
 <p id="msg" role="status"></p>
+<section id="prov" hidden>
+<h2 style="font-size:24px;margin:8px 0">Copia de seguridad</h2>
+<p style="color:var(--mute)">Elige dónde guardar una copia de tus tickets. Los tickets siempre se quedan también en este móvil.</p>
+<div class="row" style="flex-direction:column"><button data-p="dropbox" data-n="Dropbox" style="padding:18px;text-align:left">Dropbox</button><button data-p="gdrive" data-n="Google Drive" style="padding:18px;text-align:left">Google Drive</button></div>
+</section>
+<section id="guide" hidden>
+<h2 id="gtitle" style="font-size:24px;margin:8px 0"></h2>
+<ol id="gsteps" style="line-height:1.6;padding-left:20px"></ol>
+<label id="gcidbox" hidden>ID de cliente de Google<input id="gcid" placeholder="xxxx.apps.googleusercontent.com"></label>
+<div class="row"><button id="gback">Volver</button><button id="ggo" class="p">Vincular</button></div>
+</section>
 <section id="home">
+<div id="acct" hidden style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px"><small id="acctname"></small><button id="unlink" style="width:auto;color:var(--bad);padding:6px 10px">Desvincular</button></div>
 <input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:400" placeholder="Nombre del viaje">
 <div class="row"><select id="fsel" aria-label="Viaje"></select></div>
 <div id="nf" hidden><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
@@ -119,7 +131,7 @@ let items=[],showExp=false,col,editing,blob,pts,drag=-1;
 $("category").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
 $("cat").innerHTML='<option value="">Todas las categorías</option>'+$("category").innerHTML;
 const msg=t=>$("msg").textContent=t;
-const view=v=>{["home","cropv","form"].forEach(i=>$(i).hidden=i!==v);scrollTo(0,0)};
+const view=v=>{["home","cropv","form","prov","guide"].forEach(i=>$(i).hidden=i!==v);scrollTo(0,0)};
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const day=s=>new Date(s+"T00:00:00");
 function addYears(s,n){if(!s||!n)return"";const d=day(s),m=d.getMonth();d.setFullYear(d.getFullYear()+n);if(d.getMonth()!==m)d.setDate(0);return iso(d)}
@@ -167,8 +179,8 @@ function render(){
 }
 $("fsel").onchange=()=>{if($("fsel").value==="new"){creating=true;$("nf").hidden=false;$("tname").value="";$("tname").placeholder="Nombre del nuevo viaje";$("fsel").value=cur;return}cur=$("fsel").value;fill();render()};
 $("fno").onclick=()=>{creating=false;$("nf").hidden=true;load()};
-$("fok").onclick=async()=>{const name=$("tname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:0.32,u:Date.now()});cur=id;creating=false;$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(token)sync()};
-$("fdel").onclick=async()=>{if(!confirm("¿Eliminar el viaje?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(token)sync()};
+$("fok").onclick=async()=>{const name=$("tname").value.trim();if(!name||!col)return;const id="f"+Date.now();await tx("put",{id,kind:"folder",name,type:"e",kmRate:0.32,u:Date.now()});cur=id;creating=false;$("nf").hidden=true;$("fno").hidden=false;$("fsel").hidden=false;await load();if(connected())sync()};
+$("fdel").onclick=async()=>{if(!confirm("¿Eliminar el viaje?"))return;await tx("put",{id:cur,deleted:true,u:Date.now()});cur="g";await load();if(connected())sync()};
 function setForm(){
  const id=$("folder").value,old=$("category").value,ex=fold(id).type==="e";
  $("category").innerHTML=opts(cats(id));$("category").value=cats(id).includes(old)?old:"Otros";$("war").hidden=ex;
@@ -406,7 +418,7 @@ $("calc").onclick=async()=>{
   m.textContent=`${km} km por carretera${rt?" (ida y vuelta)":""}. Revísalo antes de guardar.`;
  }catch(e){m.textContent="No se encontró la ruta. Pon una dirección más completa o escribe los km a mano."}
 };
-$("tname").onchange=async()=>{if(creating)return;const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(token)sync()};
+$("tname").onchange=async()=>{if(creating)return;const f=fold(cur),n=$("tname").value.trim();if(!f.id||!n){$("tname").value=f.name||"";return}await tx("put",{...await tx("get",f.id),name:n,u:Date.now()});await load();if(connected())sync()};
 $("save").onclick=async()=>{
  if(!col){msg("No se puede guardar en este navegador.");return}
  if(!$("name").value.trim()&&$("category").value!==KM){msg("Escribe el nombre del artículo.");return}
@@ -418,13 +430,13 @@ $("save").onclick=async()=>{
   r.currency=$("cur").value;r.orig=$("orig").value.trim();r.kms=$("kms").value.trim();r.rate=fxRate;
   if($("category").value===KM){const sh=x=>x.trim().split(",")[0].slice(0,28),f=sh($("from").value),t=sh($("to").value);const ruta=f||t?`${f||"?"}-${t||"?"}`:"";r.name=(r.date?r.date.replaceAll("-","."):"sin fecha")+" Kilometraje"+(ruta?" "+ruta:"");r.shop="";r.kmRate=num($("rate").value);r.from=$("from").value;r.to=$("to").value}
   if(fold(r.folder).type==="e"){r.end="";r.years=0}cur=r.folder;
-  await tx("put",{...await tx("get",id),...r});await load();if(token)sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
+  await tx("put",{...await tx("get",id),...r});await load();if(connected())sync();msg("Guardado.");view("home");fill();tab(!!r.end&&left(r)<0);
  }catch(e){msg("No se pudo guardar. Inténtalo otra vez.")}
  $("save").disabled=false;
 };
 $("del").onclick=async()=>{
  if($("del").textContent!=="Confirmar eliminación"){$("del").textContent="Confirmar eliminación";return}
- try{{const{pdf:_p,url:_u,...old}=await tx("get",editing.id);await tx("put",{...old,deleted:true,u:Date.now()})}await load();if(token)sync();view("home")}
+ try{{const{pdf:_p,url:_u,...old}=await tx("get",editing.id);await tx("put",{...old,deleted:true,u:Date.now()})}await load();if(connected())sync();view("home")}
  catch(e){msg("No se pudo eliminar.")}
 };
 render();
@@ -432,14 +444,18 @@ const tx=(op,arg)=>new Promise((ok,ko)=>{const t=col.transaction("t","readwrite"
 async function load(){const a=(await tx("getAll")).filter(i=>!i.deleted);folders=a.filter(i=>i.kind==="folder");items=a.filter(i=>i.kind!=="folder");fill();render();if(!folders.length)setup()}
 const open=indexedDB.open("viaje",1);
 open.onupgradeneeded=()=>open.result.createObjectStore("t",{keyPath:"id"});
-open.onsuccess=async()=>{col=open.result;await load();if(token)sync()};
+open.onsuccess=async()=>{col=open.result;await load();if(!LS.getItem(P+"prov")&&!LS.getItem(P+"pend"))view("prov");if(connected())sync()};
 open.onerror=()=>msg("No se puede guardar en este navegador.");
 navigator.storage?.persist?.();
 const here=location.origin+location.pathname,Q=new URLSearchParams(location.search),LS=localStorage,P="v_",KEY="97qb6cnjp60ukra";
 let token=LS.getItem(P+"rt"),access="",until=0,busy=false,again=false;
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-function cloud(state){const c=$("cloud");c.className=state;c.setAttribute("aria-label",{busy:"Sincronizando con Dropbox",ok:"Sincronizado con Dropbox",err:"Error al sincronizar. Toca para reintentar"}[state]||(token?"Sincronizar con Dropbox":"Vincular con Dropbox"))}
-const label=()=>{$("sync").textContent="Vincular con Dropbox";$("sync").hidden=!!token;if(!token)cloud("")};
+function cloud(state){const c=$("cloud");c.className=state;c.setAttribute("aria-label",{busy:"Sincronizando con "+PN(),ok:"Sincronizado con "+PN(),err:"Error al sincronizar. Toca para reintentar"}[state]||(connected()?"Sincronizar con "+PN():"Vincular copia de seguridad"))}
+const PN=()=>({dropbox:"Dropbox",gdrive:"Google Drive"})[LS.getItem(P+"prov")]||"";
+const isG=()=>LS.getItem(P+"prov")==="gdrive";
+const connected=()=>isG()?!!LS.getItem(P+"gat")&&Date.now()<+LS.getItem(P+"gexp"):!!token;
+const label=()=>{$("sync").hidden=true;const p=PN();$("acct").hidden=!p;$("acctname").textContent=p?"Copia de seguridad: "+p:"";if(!connected())cloud("")};
+if(!LS.getItem(P+"prov")&&token)LS.setItem(P+"prov","dropbox");
 async function oauth(body){
  const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({client_id:KEY,...body})});
  if(!r.ok){if(r.status===400&&body.refresh_token){token=null;access="";until=0;LS.removeItem(P+"rt");label()}throw Error(r.status)}
@@ -449,11 +465,21 @@ async function login(){
  const v=b64(crypto.getRandomValues(new Uint8Array(48))),state=crypto.randomUUID();LS.setItem(P+"v",v);LS.setItem(P+"st",state);
  location.href="https://www.dropbox.com/oauth2/authorize?"+new URLSearchParams({client_id:KEY,response_type:"code",redirect_uri:here,state,token_access_type:"offline",code_challenge_method:"S256",code_challenge:b64(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)))});
 }
+function glogin(silent){
+ const st=crypto.randomUUID();LS.setItem(P+"gst",st);
+ const p={client_id:LS.getItem(P+"gcid"),redirect_uri:here,response_type:"token",scope:"https://www.googleapis.com/auth/drive.appdata",state:st};
+ if(silent)p.prompt="none";
+ location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(p);
+}
 label();
-$("sync").onclick=$("cloud").onclick=()=>token?sync():login();
+$("sync").onclick=$("cloud").onclick=()=>connected()?sync():!LS.getItem(P+"prov")?view("prov"):(isG()?glogin(false):login());
 if(Q.has("code")&&Q.get("state")===LS.getItem(P+"st")){
  history.replaceState(null,"",here);
- oauth({grant_type:"authorization_code",code:Q.get("code"),code_verifier:LS.getItem(P+"v"),redirect_uri:here}).then(j=>{token=j.refresh_token;LS.setItem(P+"rt",token);label();sync()}).catch(()=>msg("No se pudo vincular Dropbox. Inténtalo otra vez."));
+ oauth({grant_type:"authorization_code",code:Q.get("code"),code_verifier:LS.getItem(P+"v"),redirect_uri:here}).then(j=>{token=j.refresh_token;LS.setItem(P+"rt",token);LS.setItem(P+"prov","dropbox");LS.removeItem(P+"pend");label();view("home");sync()}).catch(()=>msg("No se pudo vincular Dropbox. Inténtalo otra vez."));
+}
+const HP=new URLSearchParams(location.hash.slice(1));
+if(HP.get("access_token")&&HP.get("state")===LS.getItem(P+"gst")){
+ LS.setItem(P+"gat",HP.get("access_token"));LS.setItem(P+"gexp",Date.now()+(+HP.get("expires_in")-60)*1000);LS.setItem(P+"prov","gdrive");LS.removeItem(P+"pend");history.replaceState(null,"",here);
 }
 async function dbx(host,path,arg,body){
  if(Date.now()>until)await oauth({grant_type:"refresh_token",refresh_token:token});
@@ -463,8 +489,49 @@ async function dbx(host,path,arg,body){
  return fetch(`https://${host}.dropboxapi.com/2/files/${path}`,{method:"POST",headers:h,body});
 }
 const must=r=>{if(!r.ok)throw Error(r.status);return r};
-const up=async(path,body)=>must(await dbx("content","upload",{path,mode:"overwrite",mute:true},body));
-async function remove(path){const r=await dbx("api","delete_v2",{path});if(!r.ok&&r.status!==409)throw Error(r.status)}
+const GD="https://www.googleapis.com/drive/v3/files";
+async function gapi(url,opt={}){
+ if(!connected()){const e=Error("auth");e.auth=1;throw e}
+ return fetch(url,{...opt,headers:{Authorization:"Bearer "+LS.getItem(P+"gat"),...(opt.headers||{})}});
+}
+async function gfind(name){const r=must(await gapi(`${GD}?spaces=appDataFolder&fields=files(id)&q=${encodeURIComponent("name='"+name.replaceAll("\\","\\\\").replaceAll("'","\\'")+"'")}`));return (await r.json()).files[0]?.id}
+async function gput(name,body){
+ let id=await gfind(name);const type=typeof body==="string"?"application/json":"application/octet-stream";
+ if(!id){id=(await must(await gapi(GD,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,parents:["appDataFolder"]})})).json()).id}
+ return gapi(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":type},body});
+}
+async function gget(name){const id=await gfind(name);if(!id)return new Response("",{status:409});return gapi(`${GD}/${id}?alt=media`)}
+async function gdel(name){const id=await gfind(name);if(id)await gapi(`${GD}/${id}`,{method:"DELETE"})}
+const pput=(p,b)=>isG()?gput(p,b):dbx("content","upload",{path:p,mode:"overwrite",mute:true},b);
+const pget=p=>isG()?gget(p):dbx("content","download",{path:p});
+const pdel=async p=>{if(isG())return gdel(p);const r=await dbx("api","delete_v2",{path:p});if(!r.ok&&r.status!==409)throw Error(r.status)};
+const up=async(path,body)=>must(await pput(path,body));
+async function remove(path){await pdel(path)}
+async function unlink(){
+ if(!confirm("¿Desvincular y borrar la copia de la nube? Los tickets se quedan en este móvil."))return;
+ msg("Borrando la copia de la nube…");
+ try{
+  for(const i of await tx("getAll"))if(i.path)await pdel(i.path).catch(()=>{});
+  await pdel("/datos.json").catch(()=>{});
+  for(const i of await tx("getAll"))if(i.kind!=="folder"&&i.path)await patch(i.id,{path:"",sent:null});
+ }catch(e){}
+ for(const k of ["rt","gat","gexp","prov","pend","gst"])LS.removeItem(P+k);
+ token=null;access="";until=0;label();view("prov");msg("Copia desvinculada. Tus tickets siguen en este móvil.");
+}
+$("unlink").onclick=unlink;
+const GUIDE={
+ dropbox:"<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Para cambiar de plataforma, usa Desvincular en la pantalla principal.</li>",
+ gdrive:"<li>Crea un ID de cliente en console.cloud.google.com: activa Google Drive API, configura la pantalla de consentimiento con tu Gmail como usuario de prueba y crea un cliente de tipo Aplicación web con la dirección de esta app como URI de redirección.</li><li>Pega aquí el ID de cliente.</li><li>Pulsa Vincular, elige tu cuenta y acepta el permiso.</li>"
+};
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
+ LS.setItem(P+"pend",b.dataset.p);$("gtitle").textContent="Vincular "+b.dataset.n;$("gsteps").innerHTML=GUIDE[b.dataset.p];$("gcidbox").hidden=b.dataset.p!=="gdrive";view("guide");
+});
+$("gback").onclick=()=>view("prov");
+$("ggo").onclick=()=>{
+ if(LS.getItem(P+"pend")==="gdrive"){const c=$("gcid").value.trim();if(!c){msg("Pega el ID de cliente de Google.");return}LS.setItem(P+"gcid",c);glogin(false)}
+ else login();
+};
+
 const clean=v=>String(v||"").replace(/[\\\/:*?"<>|]/g,"-").replace(/[. ]+$/,"").trim().slice(0,80)||"sin nombre";
 function paths(list){
  const used=new Set(),out=new Map();
@@ -478,17 +545,17 @@ function paths(list){
 }
 const patch=async(id,extra)=>tx("put",{...await tx("get",id),...extra});
 async function sync(){
- if(!col||!token)return;
+ if(!col||!connected())return;
  if(busy){again=true;return}
  busy=true;cloud("busy");
  try{
-  const r=await dbx("content","download",{path:"/datos.json"});
+  const r=await pget("/datos.json");
   if(!r.ok&&r.status!==409)throw Error(r.status);
   for(const x of r.ok?await r.json():[]){
    const mine=await tx("get",x.id);
    if(mine&&(mine.u||0)>=(x.u||0))continue;
    const rec={...x};
-   if(!x.deleted&&x.kind!=="folder"&&x.path)rec.pdf=await toData(await must(await dbx("content","download",{path:x.path})).arrayBuffer());
+   if(!x.deleted&&x.kind!=="folder"&&x.path)rec.pdf=await toData(await must(await pget(x.path)).arrayBuffer());
    await tx("put",rec);
   }
   await load();
