@@ -522,8 +522,8 @@ async function unlink(){
  token=null;access="";until=0;label();view("home");msg("Copia desvinculada. Tus tickets siguen en este móvil.");
 }
 const GUIDE={
- dropbox:"<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Para cambiar de plataforma, usa Desvincular en la pantalla principal.</li>",
- gdrive:"<li>Crea un ID de cliente en console.cloud.google.com: activa Google Drive API, configura la pantalla de consentimiento con tu Gmail como usuario de prueba y crea un cliente de tipo Aplicación web con la dirección de esta app como URI de redirección.</li><li>Pega aquí el ID de cliente.</li><li>Pulsa Vincular, elige tu cuenta y acepta el permiso.</li>"
+ dropbox:`<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Tus tickets se guardan en tu Dropbox, en la carpeta de la app.</li>`,
+ gdrive:`<li>Entra en console.cloud.google.com y crea un proyecto llamado ${name}.</li><li>Busca Google Drive API y pulsa Habilitar.</li><li>Entra en Google Auth Platform → Comenzar. Pon el nombre de la app y tu correo, y en público elige Externo.</li><li>En Público → Usuarios de prueba, añade tu Gmail.</li><li>En Clientes → Crear cliente, elige Aplicación web.</li><li>En URI de redireccionamiento autorizados, pega: <b>${here}</b></li><li>Pulsa Crear y copia el ID de cliente, que termina en .apps.googleusercontent.com.</li><li>Pega el ID aquí abajo y pulsa Vincular.</li>`
 };
 document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
  LS.setItem(P+"pend",b.dataset.p);$("gtitle").textContent="Vincular "+b.dataset.n;$("gsteps").innerHTML=GUIDE[b.dataset.p];$("gcidbox").hidden=b.dataset.p!=="gdrive";view("guide");
