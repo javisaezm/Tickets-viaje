@@ -61,7 +61,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <section id="prov" hidden>
 <h2 style="font-size:24px;margin:8px 0">Copia de seguridad</h2>
 <p style="color:var(--mute)">Elige dónde guardar una copia de tus tickets. Los tickets siempre se quedan también en este móvil.</p>
-<div class="row" style="flex-direction:column"><button data-p="dropbox" data-n="Dropbox" style="padding:18px;text-align:left">Dropbox</button><button data-p="gdrive" data-n="Google Drive" style="padding:18px;text-align:left">Google Drive</button></div>
+<div class="row" style="flex-direction:column"><button data-p="dropbox" data-n="Dropbox" style="padding:18px;text-align:left">Dropbox <small style="font-weight:400;color:var(--mute)">(recomendado, más sencillo)</small></button><button data-p="gdrive" data-n="Google Drive" style="padding:18px;text-align:left">Google Drive</button></div>
 <button id="pskip" style="margin-top:12px">Ahora no</button>
 </section>
 <section id="guide" hidden>
@@ -523,7 +523,7 @@ async function unlink(){
 }
 const GUIDE={
  dropbox:`<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Tus tickets se guardan en tu Dropbox, en la carpeta de la app.</li>`,
- gdrive:`<li>Entra en console.cloud.google.com y crea un proyecto llamado Tickets Viaje.</li><li>Busca Google Drive API y pulsa Habilitar.</li><li>Entra en Google Auth Platform → Comenzar. Pon el nombre de la app y tu correo, y en público elige Externo.</li><li>En Público → Usuarios de prueba, añade tu Gmail.</li><li>En Clientes → Crear cliente, elige Aplicación web.</li><li>En URI de redireccionamiento autorizados, pega: <b>${here}</b></li><li>Pulsa Crear y copia el ID de cliente, que termina en .apps.googleusercontent.com.</li><li>Pega el ID aquí abajo y pulsa Vincular.</li>`
+ gdrive:`<li>Entra en console.cloud.google.com. Arriba, pulsa "Selecciona un proyecto" y luego "Proyecto nuevo". Ponle el nombre Tickets Viaje y pulsa Crear. Comprueba que ese proyecto aparece seleccionado arriba.</li><li>Usa el buscador de arriba: escribe Google Drive API, entra y pulsa Habilitar.</li><li>Abre el menú ☰ y entra en Google Auth Platform (si no aparece, búscalo en el buscador). Pulsa Comenzar, pon el nombre de la app y tu correo, elige Externo en público y pulsa Crear.</li><li>En el menú de Google Auth Platform, entra en Público, después en Usuarios de prueba, pulsa + Add users y añade tu Gmail.</li><li>Entra en Clientes, pulsa Crear cliente y elige el tipo Aplicación web.</li><li>En URI de redireccionamiento autorizados, pulsa + Añadir URI y pega: <b>${here}</b></li><li>Pulsa Crear. Aparecerá el ID de cliente, que termina en .apps.googleusercontent.com. Cópialo.</li><li>Pégalo aquí abajo y pulsa Vincular.</li><li>Si el menú no se ve bien en el iPhone, en Safari pulsa aA y elige Solicitar sitio web de escritorio.</li>`
 };
 document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
  LS.setItem(P+"pend",b.dataset.p);$("gtitle").textContent="Vincular "+b.dataset.n;$("gsteps").innerHTML=GUIDE[b.dataset.p];$("gcidbox").hidden=b.dataset.p!=="gdrive";view("guide");
