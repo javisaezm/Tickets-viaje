@@ -70,7 +70,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 <div class="row"><button id="gback">Volver</button><button id="ggo" class="p">Vincular</button></div>
 </section>
 <section id="home">
-<div id="acct" hidden style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px"><small id="acctname"></small><button id="unlink" style="width:auto;color:var(--bad);padding:6px 10px">Desvincular</button></div>
 <input id="tname" aria-label="Nombre del viaje" style="margin-bottom:8px;font-weight:400" placeholder="Nombre del viaje">
 <div class="row"><select id="fsel" aria-label="Viaje"></select></div>
 <div id="nf" hidden><div class="row"><button id="fno">Cancelar</button><button id="fok" class="p">Crear viaje</button></div></div>
@@ -454,7 +453,7 @@ function cloud(state){const c=$("cloud");c.className=state;c.setAttribute("aria-
 const PN=()=>({dropbox:"Dropbox",gdrive:"Google Drive"})[LS.getItem(P+"prov")]||"";
 const isG=()=>LS.getItem(P+"prov")==="gdrive";
 const connected=()=>isG()?!!LS.getItem(P+"gat")&&Date.now()<+LS.getItem(P+"gexp"):!!token;
-const label=()=>{$("sync").hidden=true;const p=PN();$("acct").hidden=!p;$("acctname").textContent=p?"Copia de seguridad: "+p:"";if(!connected())cloud("")};
+const label=()=>{$("sync").hidden=true;if(!connected())cloud("")};
 if(!LS.getItem(P+"prov")&&token)LS.setItem(P+"prov","dropbox");
 async function oauth(body){
  const r=await fetch("https://api.dropboxapi.com/oauth2/token",{method:"POST",body:new URLSearchParams({client_id:KEY,...body})});
@@ -472,7 +471,10 @@ function glogin(silent){
  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(p);
 }
 label();
-$("sync").onclick=$("cloud").onclick=()=>connected()?sync():!LS.getItem(P+"prov")?view("prov"):(isG()?glogin(false):login());
+$("sync").onclick=$("cloud").onclick=()=>{if(longPress){longPress=false;return}connected()?sync():!LS.getItem(P+"prov")?view("prov"):(isG()?glogin(false):login())};
+let pressT=0,longPress=false;
+$("cloud").addEventListener("pointerdown",()=>{longPress=false;pressT=setTimeout(()=>{longPress=true;if(LS.getItem(P+"prov"))unlink()},700)});
+["pointerup","pointerleave","pointercancel"].forEach(e=>$("cloud").addEventListener(e,()=>clearTimeout(pressT)));
 if(Q.has("code")&&Q.get("state")===LS.getItem(P+"st")){
  history.replaceState(null,"",here);
  oauth({grant_type:"authorization_code",code:Q.get("code"),code_verifier:LS.getItem(P+"v"),redirect_uri:here}).then(j=>{token=j.refresh_token;LS.setItem(P+"rt",token);LS.setItem(P+"prov","dropbox");LS.removeItem(P+"pend");label();view("home");sync()}).catch(()=>msg("No se pudo vincular Dropbox. Inténtalo otra vez."));
@@ -518,7 +520,6 @@ async function unlink(){
  for(const k of ["rt","gat","gexp","prov","pend","gst"])LS.removeItem(P+k);
  token=null;access="";until=0;label();view("prov");msg("Copia desvinculada. Tus tickets siguen en este móvil.");
 }
-$("unlink").onclick=unlink;
 const GUIDE={
  dropbox:"<li>Pulsa Vincular.</li><li>Inicia sesión con tu cuenta de Dropbox y acepta el permiso.</li><li>Vuelve a la app: se sincronizará sola.</li><li>Para cambiar de plataforma, usa Desvincular en la pantalla principal.</li>",
  gdrive:"<li>Crea un ID de cliente en console.cloud.google.com: activa Google Drive API, configura la pantalla de consentimiento con tu Gmail como usuario de prueba y crea un cliente de tipo Aplicación web con la dirección de esta app como URI de redirección.</li><li>Pega aquí el ID de cliente.</li><li>Pulsa Vincular, elige tu cuenta y acepta el permiso.</li>"
