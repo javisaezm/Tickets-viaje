@@ -573,6 +573,7 @@ async function sync(){
  if(again){again=false;sync()}
 }
 navigator.serviceWorker?.register("sw.js");
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&connected()&&col)sync()});
 </script>
 </body>
 </html>
